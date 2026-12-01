@@ -1,3 +1,5 @@
+> Documentation historique avant migration. Les moteurs décrits ont été remplacés ; voir [le guide NautilusTrader](nautilus/migration.md) et [les validations](nautilus/validation.md).
+
 # Plan MVP — live Kraken Spot BTC/EUR
 
 **Document de préparation uniquement. Aucun ordre réel ni endpoint d'écriture

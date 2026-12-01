@@ -1,3 +1,5 @@
+> Document historique des phases 1–2. Pour l’architecture et les commandes actuelles, voir [la migration complète](migration.md). Le code ancien reste dans Git.
+
 # Audit de migration
 
 Audit finalisé le 1er décembre 2026, base Neo `19fa5c3` sur `main`. Le code

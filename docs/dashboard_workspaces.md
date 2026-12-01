@@ -1,3 +1,5 @@
+> Documentation historique avant migration. Les moteurs décrits ont été remplacés ; voir [le guide NautilusTrader](nautilus/migration.md) et [les validations](nautilus/validation.md).
+
 # Dashboard : espaces de travail
 
 Le serveur Python et ses fichiers HTML/CSS/JS existants restent utilisés, sans

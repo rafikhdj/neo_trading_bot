@@ -1,3 +1,5 @@
+> Documentation historique avant migration. Les moteurs décrits ont été remplacés ; voir [le guide NautilusTrader](nautilus/migration.md) et [les validations](nautilus/validation.md).
+
 # Backtests individuels — interface pour expériences
 
 Un appel = une stratégie existante, une configuration, un résultat JSON natif.

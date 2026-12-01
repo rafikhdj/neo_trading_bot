@@ -1,3 +1,5 @@
+> Document historique des phases 1–2. Pour l’architecture et les commandes actuelles, voir [la migration complète](migration.md). Le code ancien reste dans Git.
+
 # Architecture cible et migration progressive
 
 ## Ce qui existe dans cette PR

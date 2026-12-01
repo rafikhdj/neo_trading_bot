@@ -1,3 +1,5 @@
+> Document historique des phases 1–2. Pour l’architecture et les commandes actuelles, voir [la migration complète](migration.md). Le code ancien reste dans Git.
+
 # Comparaison des backtesters — MA 10/30
 
 Mesures hors ligne, finalisées le 1er décembre 2026. **Cette comparaison valide
