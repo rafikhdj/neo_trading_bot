@@ -1,3 +1,5 @@
+> Documentation historique avant migration. Les moteurs décrits ont été remplacés ; voir [le guide NautilusTrader](nautilus/migration.md) et [les validations](nautilus/validation.md).
+
 # Live Trading MVP — Kraken Spot BTC/EUR
 
 Le moteur est indépendant du paper. Aucun ordre réel n'a été envoyé pendant

@@ -1,0 +1,2 @@
+# Alias conservé pour les commandes d'installation de la PR 7.
+-r requirements.txt

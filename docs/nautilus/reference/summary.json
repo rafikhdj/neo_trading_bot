@@ -1,0 +1,341 @@
+{
+  "base_commit": "19fa5c3",
+  "input_hash_verified_against_tracked_base": true,
+  "note": "Offline simulation, no real account. Timings are local samples, not controlled benchmarks. Full raw output and native catalog are regenerated with the documented CLI.",
+  "runs": {
+    "capital_1000": {
+      "mode": "offline_backtest_only",
+      "nautilus_version": "1.231.0",
+      "environment": {
+        "python": "3.14.0",
+        "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+        "packages": {
+          "nautilus_trader": "1.231.0",
+          "pandas": "2.3.3",
+          "numpy": "2.3.5",
+          "pyarrow": "26.0.1"
+        }
+      },
+      "strategy": {
+        "name": "moving_average",
+        "source_hash": "142a432bdac91877bb9a7455d9abaaf17d67c6be0e6b798bbb68fee0184fdcc4"
+      },
+      "config": {
+        "symbol": "XBTEUR",
+        "interval": 5,
+        "capital": 1000.0,
+        "position_size": 0.1,
+        "fee_rate": 0.0025,
+        "slippage_rate": 0.001,
+        "short_window": 10,
+        "long_window": 30,
+        "market_rules": {
+          "symbol": "XBTEUR",
+          "ordermin": "0.00006",
+          "costmin": "0.45",
+          "lot_decimals": 8,
+          "fetched_at": "2026-11-22T21:02:18.453786+00:00"
+        }
+      },
+      "dataset": {
+        "rows": 2910,
+        "start": "2026-10-19T23:55:00+00:00",
+        "end": "2026-10-30T02:25:00+00:00",
+        "sha256": "9a454f9d8786c0cec7f03a8d9fd542aad705c041fbf375552521f0cf29a4340e",
+        "gaps": 0
+      },
+      "pnl_attribution": {
+        "execution_notional_delta": 0.0005889665784337694,
+        "final_position_mark_delta": 0.0,
+        "fee_contribution": -0.008647168928604287,
+        "native_money_rounding_residual": -0.014501995697173697,
+        "legacy_float_residual": -4.547473508864641e-13,
+        "explained_pnl_delta": -0.022560198047798963,
+        "unexplained_residual": -1.4210854715202004e-14
+      },
+      "metric_deltas": {
+        "final_equity": -0.022560198047813174,
+        "pnl": -0.022560198047813174,
+        "return": -2.256019804780518e-05,
+        "sharpe_ratio": -0.017828987509346916,
+        "max_drawdown": 2.187467633988499e-05,
+        "trade_count": 0,
+        "closed_trades": 0,
+        "win_rate": 0.0,
+        "fees": 0.008647168928604287
+      },
+      "timings": {
+        "samples": [
+          {
+            "legacy_engine_and_summary_s": 0.17002041602972895,
+            "setup_conversion_s": 0.03324145800434053,
+            "engine_run_s": 0.3173807499697432
+          },
+          {
+            "legacy_engine_and_summary_s": 0.1703096249839291,
+            "setup_conversion_s": 0.008202500059269369,
+            "engine_run_s": 0.29605141596402973
+          },
+          {
+            "legacy_engine_and_summary_s": 0.17123595892917365,
+            "setup_conversion_s": 0.008105042041279376,
+            "engine_run_s": 0.29388295800890774,
+            "native_reports_and_catalog_s": 0.047097915899939835
+          }
+        ],
+        "median": {
+          "legacy_engine_and_summary_s": 0.1703096249839291,
+          "setup_conversion_s": 0.008202500059269369,
+          "engine_run_s": 0.29605141596402973
+        },
+        "report_export_once_s": 0.047097915899939835
+      },
+      "assumptions": [
+        "No network, no credentials, no live client.",
+        "Closed Bars first, then synthetic next-open QuoteTicks at equal timestamps; stable engine ordering.",
+        "Slippage encoded in synthetic bid/ask; unlimited L1 displayed size; no intrabar execution.",
+        "Native EUR Money rounds cash and commissions to cents; legacy retains float precision.",
+        "Synthetic price precision 8; Kraken price tick unavailable in local rules; not a verified live instrument.",
+        "Common Sharpe uses every 5-minute equity return, warmup included, rf=0, ddof=1, 365-day annualization.",
+        "Final position marked at close, never force-liquidated. Native return statistics use their own conventions.",
+        "Current minimum/precision snapshot applied to entire history, not historically point-in-time."
+      ],
+      "legacy": {
+        "metrics": {
+          "final_equity": 956.3025601980478,
+          "pnl": -43.697439801952214,
+          "return": -0.043697439801952176,
+          "sharpe_ratio": -49.76632511541203,
+          "max_drawdown": 0.04395972766645838,
+          "trade_count": 126,
+          "closed_trades": 63,
+          "win_rate": 0.031746031746031744,
+          "fees": 30.701352831071397
+        },
+        "rejected_orders": 0
+      },
+      "nautilus": {
+        "metrics": {
+          "final_equity": 956.28,
+          "pnl": -43.72000000000003,
+          "return": -0.04371999999999998,
+          "sharpe_ratio": -49.78415410292138,
+          "max_drawdown": 0.043981602342798264,
+          "trade_count": 126,
+          "closed_trades": 63,
+          "win_rate": 0.031746031746031744,
+          "fees": 30.71
+        },
+        "rejected_orders": 0,
+        "native_statistics": {
+          "returns": {
+            "Returns Volatility (252 days)": 0.16144402695391336,
+            "Average (Return)": -0.0021121550298226818,
+            "Average Loss (Return)": -0.003550404210394074,
+            "Average Win (Return)": 0.0029217171021771924,
+            "Sharpe Ratio (252 days)": -20.637057428439466,
+            "Sortino Ratio (252 days)": -12.82316358930395,
+            "Profit Factor": 0.23512148629834853,
+            "Risk Return Ratio": -1.30001242256688
+          },
+          "pnls": {
+            "EUR": {
+              "PnL (total)": -43.72,
+              "PnL% (total)": -4.3720000000000026,
+              "Max Winner": 0.42,
+              "Avg Winner": 0.315,
+              "Min Winner": 0.21,
+              "Min Loser": -0.12,
+              "Avg Loser": -0.727377049180328,
+              "Max Loser": -1.33,
+              "Expectancy": -0.6942857142857144,
+              "Win Rate": 0.031746031746031744
+            },
+            "BTC": {
+              "PnL (total)": 0.0,
+              "PnL% (total)": 0.0,
+              "Max Winner": null,
+              "Avg Winner": null,
+              "Min Winner": null,
+              "Min Loser": null,
+              "Avg Loser": null,
+              "Max Loser": null,
+              "Expectancy": null,
+              "Win Rate": null
+            }
+          }
+        }
+      },
+      "aligned_trades": 126,
+      "max_abs_price_delta": 2.9103830456733704e-11,
+      "max_abs_quantity_delta": 1.5000000000019338e-07
+    },
+    "capital_50": {
+      "mode": "offline_backtest_only",
+      "nautilus_version": "1.231.0",
+      "environment": {
+        "python": "3.14.0",
+        "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+        "packages": {
+          "nautilus_trader": "1.231.0",
+          "pandas": "2.3.3",
+          "numpy": "2.3.5",
+          "pyarrow": "26.0.1"
+        }
+      },
+      "strategy": {
+        "name": "moving_average",
+        "source_hash": "142a432bdac91877bb9a7455d9abaaf17d67c6be0e6b798bbb68fee0184fdcc4"
+      },
+      "config": {
+        "symbol": "XBTEUR",
+        "interval": 5,
+        "capital": 50.0,
+        "position_size": 0.1,
+        "fee_rate": 0.0025,
+        "slippage_rate": 0.001,
+        "short_window": 10,
+        "long_window": 30,
+        "market_rules": {
+          "symbol": "XBTEUR",
+          "ordermin": "0.00006",
+          "costmin": "0.45",
+          "lot_decimals": 8,
+          "fetched_at": "2026-11-22T21:02:18.453786+00:00"
+        }
+      },
+      "dataset": {
+        "rows": 2910,
+        "start": "2026-10-19T23:55:00+00:00",
+        "end": "2026-10-30T02:25:00+00:00",
+        "sha256": "9a454f9d8786c0cec7f03a8d9fd542aad705c041fbf375552521f0cf29a4340e",
+        "gaps": 0
+      },
+      "pnl_attribution": {
+        "execution_notional_delta": -0.0012830853310239476,
+        "final_position_mark_delta": 0.0,
+        "fee_contribution": 0.27497232413370964,
+        "native_money_rounding_residual": -0.018966536777007548,
+        "legacy_float_residual": -1.4210854715202004e-14,
+        "explained_pnl_delta": 0.25472270202566394,
+        "unexplained_residual": 3.1086244689504383e-15
+      },
+      "metric_deltas": {
+        "final_equity": 0.25472270202566705,
+        "pnl": 0.25472270202566705,
+        "return": 0.005094454040513341,
+        "sharpe_ratio": 3.7196900149048346,
+        "max_drawdown": -0.005097942292877508,
+        "trade_count": 0,
+        "closed_trades": 0,
+        "win_rate": 0.0,
+        "fees": -0.27497232413370964
+      },
+      "timings": {
+        "samples": [
+          {
+            "legacy_engine_and_summary_s": 0.17265816708095372,
+            "setup_conversion_s": 0.008416624972596765,
+            "engine_run_s": 0.29542824998497963
+          },
+          {
+            "legacy_engine_and_summary_s": 0.17203866702038795,
+            "setup_conversion_s": 0.008293124963529408,
+            "engine_run_s": 0.3033510410459712
+          },
+          {
+            "legacy_engine_and_summary_s": 0.1735348750371486,
+            "setup_conversion_s": 0.008188416017219424,
+            "engine_run_s": 0.3021009169751778,
+            "native_reports_and_catalog_s": 0.033205874962732196
+          }
+        ],
+        "median": {
+          "legacy_engine_and_summary_s": 0.17265816708095372,
+          "setup_conversion_s": 0.008293124963529408,
+          "engine_run_s": 0.3021009169751778
+        },
+        "report_export_once_s": 0.033205874962732196
+      },
+      "assumptions": [
+        "No network, no credentials, no live client.",
+        "Closed Bars first, then synthetic next-open QuoteTicks at equal timestamps; stable engine ordering.",
+        "Slippage encoded in synthetic bid/ask; unlimited L1 displayed size; no intrabar execution.",
+        "Native EUR Money rounds cash and commissions to cents; legacy retains float precision.",
+        "Synthetic price precision 8; Kraken price tick unavailable in local rules; not a verified live instrument.",
+        "Common Sharpe uses every 5-minute equity return, warmup included, rf=0, ddof=1, 365-day annualization.",
+        "Final position marked at close, never force-liquidated. Native return statistics use their own conventions.",
+        "Current minimum/precision snapshot applied to entire history, not historically point-in-time."
+      ],
+      "legacy": {
+        "metrics": {
+          "final_equity": 47.81527729797433,
+          "pnl": -2.1847227020256668,
+          "return": -0.04369445404051331,
+          "sharpe_ratio": -49.7655348281871,
+          "max_drawdown": 0.04395673125555789,
+          "trade_count": 126,
+          "closed_trades": 63,
+          "win_rate": 0.031746031746031744,
+          "fees": 1.5349723241337097
+        },
+        "rejected_orders": 0
+      },
+      "nautilus": {
+        "metrics": {
+          "final_equity": 48.07,
+          "pnl": -1.9299999999999997,
+          "return": -0.03859999999999997,
+          "sharpe_ratio": -46.045844813282265,
+          "max_drawdown": 0.038858788962680385,
+          "trade_count": 126,
+          "closed_trades": 63,
+          "win_rate": 0.031746031746031744,
+          "fees": 1.26
+        },
+        "rejected_orders": 0,
+        "native_statistics": {
+          "returns": {
+            "Returns Volatility (252 days)": 0.16144402695391336,
+            "Average (Return)": -0.0021121550298226818,
+            "Average Loss (Return)": -0.003550404210394074,
+            "Average Win (Return)": 0.0029217171021771924,
+            "Sharpe Ratio (252 days)": -20.637057428439466,
+            "Sortino Ratio (252 days)": -12.82316358930395,
+            "Profit Factor": 0.23512148629834853,
+            "Risk Return Ratio": -1.30001242256688
+          },
+          "pnls": {
+            "EUR": {
+              "PnL (total)": -1.93,
+              "PnL% (total)": -3.8599999999999994,
+              "Max Winner": 0.03,
+              "Avg Winner": 0.02,
+              "Min Winner": 0.01,
+              "Min Loser": -0.01,
+              "Avg Loser": -0.03379310344827588,
+              "Max Loser": -0.06,
+              "Expectancy": -0.032000000000000015,
+              "Win Rate": 0.031746031746031744
+            },
+            "BTC": {
+              "PnL (total)": 0.0,
+              "PnL% (total)": 0.0,
+              "Max Winner": null,
+              "Avg Winner": null,
+              "Min Winner": null,
+              "Min Loser": null,
+              "Avg Loser": null,
+              "Max Loser": null,
+              "Expectancy": null,
+              "Win Rate": null
+            }
+          }
+        }
+      },
+      "aligned_trades": 126,
+      "max_abs_price_delta": 2.9103830456733704e-11,
+      "max_abs_quantity_delta": 3.4000000000000013e-07
+    }
+  }
+}

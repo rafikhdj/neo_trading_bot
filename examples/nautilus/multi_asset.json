@@ -1,0 +1,66 @@
+{
+  "venues": [
+    {
+      "name": "KRAKEN",
+      "oms_type": "HEDGING",
+      "account_type": "CASH",
+      "starting_balances": [
+        "1000 ZEUR"
+      ],
+      "allow_cash_borrowing": false,
+      "liquidity_consumption": true
+    }
+  ],
+  "data": [
+    {
+      "catalog_path": "runtime/catalog",
+      "data_cls": "nautilus_trader.model.data:Bar",
+      "instrument_id": "BTC/EUR.KRAKEN",
+      "bar_spec": "5-MINUTE-LAST"
+    },
+    {
+      "catalog_path": "runtime/catalog",
+      "data_cls": "nautilus_trader.model.data:Bar",
+      "instrument_id": "ETH/EUR.KRAKEN",
+      "bar_spec": "5-MINUTE-LAST"
+    }
+  ],
+  "engine": {
+    "logging": {
+      "bypass_logging": true
+    },
+    "strategies": [
+      {
+        "strategy_path": "trading.strategy:SignalStrategy",
+        "config_path": "trading.strategy:SignalConfig",
+        "config": {
+          "strategy_name": "moving_average",
+          "bar_type": "BTC/EUR.KRAKEN-5-MINUTE-LAST-EXTERNAL",
+          "order_id_tag": "001",
+          "use_uuid_client_order_ids": true,
+          "position_size": 0.1,
+          "parameters": {
+            "short_window": 10,
+            "long_window": 30
+          }
+        }
+      },
+      {
+        "strategy_path": "trading.strategy:SignalStrategy",
+        "config_path": "trading.strategy:SignalConfig",
+        "config": {
+          "strategy_name": "rsi",
+          "bar_type": "ETH/EUR.KRAKEN-5-MINUTE-LAST-EXTERNAL",
+          "order_id_tag": "002",
+          "use_uuid_client_order_ids": true,
+          "position_size": 0.1,
+          "parameters": {
+            "period": 14
+          }
+        }
+      }
+    ]
+  },
+  "raise_exception": true,
+  "dispose_on_completion": false
+}

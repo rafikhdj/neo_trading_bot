@@ -1,0 +1,223 @@
+{
+  "bollinger_range": {
+    "status": "completed",
+    "fills": 7,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 3.0917453749570996,
+    "native_metrics": {
+      "max_drawdown": 0.004109487343672961,
+      "sharpe_ratio": -10.606664755483692
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "momentum": {
+    "status": "completed",
+    "fills": 413,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 2.3998654580209404,
+    "native_metrics": {
+      "max_drawdown": 0.004584028305822839,
+      "sharpe_ratio": -3.673113964691588
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "moving_average": {
+    "status": "completed",
+    "fills": 126,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 2.5175540830241516,
+    "native_metrics": {
+      "max_drawdown": 0.00563314233986266,
+      "sharpe_ratio": -1.2694789290116795
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "robust_trend": {
+    "status": "completed",
+    "fills": 2,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 2.465950333047658,
+    "native_metrics": {
+      "max_drawdown": 0.0011045267258907858,
+      "sharpe_ratio": -5.760366149978505
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "rsi": {
+    "status": "completed",
+    "fills": 69,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 3.0268772080307826,
+    "native_metrics": {
+      "max_drawdown": 0.007658569631811646,
+      "sharpe_ratio": -3.4487158911869
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "session_breakout": {
+    "status": "completed",
+    "fills": 6,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 3.017608791938983,
+    "native_metrics": {
+      "max_drawdown": 0.0011419791109914053,
+      "sharpe_ratio": 2.5681565243929123
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "squeeze_breakout": {
+    "status": "completed",
+    "fills": 10,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 3.007694458006881,
+    "native_metrics": {
+      "max_drawdown": 0.0016653109599998883,
+      "sharpe_ratio": -3.3710625542643444
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "trend_breakout": {
+    "status": "completed",
+    "fills": 2,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 2.4632516249548644,
+    "native_metrics": {
+      "max_drawdown": 0.0012398063780028018,
+      "sharpe_ratio": 3.0367159979060747
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "trend_pullback": {
+    "status": "completed",
+    "fills": 2,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 2.4807225830154493,
+    "native_metrics": {
+      "max_drawdown": 0.0019262465922286543,
+      "sharpe_ratio": -7.243797519140677
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "volatility_momentum": {
+    "status": "completed",
+    "fills": 2,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 2.6179021659772843,
+    "native_metrics": {
+      "max_drawdown": 0.0016747359097303931,
+      "sharpe_ratio": -0.9010916081276851
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "volume_breakout": {
+    "status": "completed",
+    "fills": 12,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 3.0843144999817014,
+    "native_metrics": {
+      "max_drawdown": 0.0021349604175976596,
+      "sharpe_ratio": -0.30061593725032315
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "volume_mean_reversion": {
+    "status": "completed",
+    "fills": 4,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 2.5139525000704452,
+    "native_metrics": {
+      "max_drawdown": 0.002171671391853543,
+      "sharpe_ratio": 0.12099899130502315
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  },
+  "margin_smoke": {
+    "status": "completed",
+    "fills": 126,
+    "native_bar_sha256": "5ca28170f0a475187d7f3d18629da91d98c7cd663a458d11a87a9dd7f4864523",
+    "duration_seconds": 2.41878262499813,
+    "native_metrics": {
+      "max_drawdown": 0.005633142239576079,
+      "sharpe_ratio": -1.2694788836456836
+    },
+    "instrument_margin_rates": [
+      {
+        "id": "BTC/EUR.KRAKEN",
+        "initial": "1",
+        "maintenance": "0.8"
+      }
+    ]
+  }
+}

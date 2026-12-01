@@ -20,3 +20,7 @@ paper_trading/states/
 
 # Journaux et état de simulation/live locaux
 live_trading/state/
+
+# Expériences Nautilus locales (catalogues, rapports et copie des données)
+nautilus_results/
+runtime/

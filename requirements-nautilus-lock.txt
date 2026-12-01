@@ -1,0 +1,2 @@
+# Compatibility alias: Nautilus is now the primary runtime.
+-r requirements-lock.txt

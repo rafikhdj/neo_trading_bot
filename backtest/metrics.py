@@ -1,9 +1,13 @@
 import pandas as pd
+import math
 
 def calculate_max_drawdown(equity_curve):
 
     if not equity_curve:
         raise ValueError("Equity curve cannot be empty")
+
+    if any(not math.isfinite(float(value)) or value < 0 for value in equity_curve):
+        raise ValueError("Equity values must be finite and non-negative")
 
     if equity_curve[0] <= 0:
         raise ValueError("Initial equity must be positive")
