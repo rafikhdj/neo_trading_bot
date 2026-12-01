@@ -13,6 +13,7 @@ def run_experiment(
     end=None,
     catalog_path=None,
     output=None,
+    allow_gaps=False,
     **options,
 ):
     settings = dict(start=start, end=end, **options)
@@ -22,7 +23,7 @@ def run_experiment(
         config = research_config(
             strategy, instrument_id, minutes, parameters, **settings
         )
-        return {"schema_version": 2, **execute(config, output)}
+        return {"schema_version": 2, **execute(config, output, allow_gaps=allow_gaps)}
     except Exception as error:
         return {
             "schema_version": 2,

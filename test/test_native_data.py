@@ -47,7 +47,7 @@ def test_sdk_open_timestamps_are_shifted_and_forming_bar_is_excluded(native_cata
             b.close,
             b.volume,
             b.ts_event - 300_000_000_000,
-            b.ts_init,
+            b.ts_init + 3_600_000_000_000,  # simulated REST reception clock
         )
         for b in closed
     ]
@@ -72,6 +72,7 @@ def test_sdk_open_timestamps_are_shifted_and_forming_bar_is_excluded(native_cata
     assert not result["complete"]
     saved = catalog(path).bars(bar_types=[str(raw[0].bar_type)])[-2:]
     assert saved[-1].ts_event == int((first + pd.Timedelta(minutes=10)).value)
+    assert all(b.ts_init == b.ts_event for b in saved)
 
 
 def test_native_cli_redacts_unexpected_errors(monkeypatch, capsys, tmp_path):

@@ -1,3 +1,5 @@
+> Recherche : [audit, historique des expériences, contrôles de données et ZIP](../research/backtest_reliability.md). Les nouveaux backtests bloquent les données manquantes par défaut ; `--allow-gaps` est une dérogation enregistrée.
+
 # Neo Trading Bot — moteur NautilusTrader
 
 Les chemins actifs utilisent **NautilusTrader 1.231.0** : catalogue,
@@ -113,7 +115,7 @@ L'interface peut afficher `ZEUR` en EUR ; elle ne change pas la comptabilité.
 python -m backtest --strategy moving_average --instrument BTC/EUR.KRAKEN \
   --minutes 5 --params '{"short_window":10,"long_window":30}' \
   --capital 50 --position-size 0.1 \
-  --start 2026-10-19T23:55:00Z --end 2026-10-30T02:25:00Z
+  --start 2026-10-20T00:00:00Z --end 2026-10-30T02:25:00Z
 ```
 
 Les bornes sont les bornes **natives des événements**, inclusives ; pour les

@@ -23,6 +23,11 @@ def overview(result):
         "strategies",
         "period",
         "nautilus_version",
+        "created_at",
+        "metrics",
+        "data_quality",
+        "error",
+        "tearsheet",
     )
     value = {key: result[key] for key in keys if key in result}
     curve = result.get("equity_curve", [])
@@ -108,6 +113,9 @@ class Observations(Actor):
         point = {
             "timestamp": pd.Timestamp(stamp, unit="ns", tz="UTC").isoformat(),
             "equity": equity,
+            "cash_total": balance.as_double(),
+            "cash_available": account.balance_free(quote).as_double(),
+            "position_value": equity - balance.as_double(),
         }
         if self.equity and self.equity[-1]["timestamp"] == point["timestamp"]:
             self.equity[-1] = point
@@ -141,7 +149,9 @@ def native_reports(engine):
     return frames
 
 
-def report_payload(engine, observer=None, output=None, tearsheet=False):
+def report_payload(
+    engine, observer=None, output=None, tearsheet=False, initial_equity=None
+):
     frames = native_reports(engine)
     if output:
         for name, frame in frames.items():
@@ -150,14 +160,29 @@ def report_payload(engine, observer=None, output=None, tearsheet=False):
     stats = (
         {"pnls": native.stats_pnls, "returns": native.stats_returns} if native else None
     )
-    curve = observer.equity if observer else []
+    curve = list(observer.equity) if observer else []
+    if curve and initial_equity is not None:
+        stamp = pd.Timestamp(curve[0]["timestamp"]) - pd.Timedelta(1, unit="ns")
+        curve.insert(
+            0,
+            {
+                "timestamp": stamp.isoformat(),
+                "equity": initial_equity,
+                "cash_total": initial_equity,
+                "cash_available": initial_equity,
+                "position_value": 0.0,
+                "initial_capital_anchor": True,
+            },
+        )
     # Drawdown and Sharpe use native statistic implementations with the explicit
     # marked-equity series, separately from native 252-day per-position returns.
     chart_stats = {"max_drawdown": None, "sharpe_ratio": None}
     if len(curve) > 2:
         series = pd.Series(
             [p["equity"] for p in curve],
-            index=pd.to_datetime([p["timestamp"] for p in curve]),
+            index=pd.to_datetime(
+                [p["timestamp"] for p in curve], format="ISO8601", utc=True
+            ),
         )
         series = series[~series.index.duplicated(keep="last")]
         returns = series.pct_change().dropna()
@@ -189,7 +214,7 @@ def report_payload(engine, observer=None, output=None, tearsheet=False):
                 average.update_raw(float(value))
                 sma.append(average.value if average.initialized else None)
             group["sma20"] = sma
-            stamps = pd.to_datetime(group.timestamp)
+            stamps = pd.to_datetime(group.timestamp, format="ISO8601", utc=True)
             seconds = stamps.diff().dt.total_seconds()
             cadence = seconds.dropna().median()
             import numpy as np

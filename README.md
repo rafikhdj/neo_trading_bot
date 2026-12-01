@@ -7,6 +7,7 @@ inchangées. Le moteur natif permet aussi des stratégies avancées/multi-actifs
 
 [Installation, architecture, commandes et limites](docs/nautilus/migration.md) ·
 [Résultats de validation](docs/nautilus/validation.md) ·
+[Expériences, audit et exports Research](docs/research/backtest_reliability.md) ·
 [Comparaison historique du POC](docs/nautilus/comparison.md).
 
 ## Démarrage

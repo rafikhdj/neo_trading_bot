@@ -49,6 +49,7 @@ def main(argv=None):
     backtest.add_argument("--end")
     backtest.add_argument("--output", type=Path)
     backtest.add_argument("--no-tearsheet", action="store_true")
+    backtest.add_argument("--allow-gaps", action="store_true", help="Recorded exception permitting missing bars, not invalid data")
     session = commands.add_parser("session")
     session.add_argument(
         "action",
@@ -121,7 +122,7 @@ def main(argv=None):
                     slippage_probability=args.slippage_probability,
                     commission=args.commission,
                 )
-            result = execute(config, args.output, tearsheet=not args.no_tearsheet)
+            result = execute(config, args.output, tearsheet=not args.no_tearsheet, allow_gaps=args.allow_gaps)
         elif args.command == "session":
             from .sessions import Sessions
 
