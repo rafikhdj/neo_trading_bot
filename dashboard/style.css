@@ -20,3 +20,5 @@ body{font-size:16px}header{padding:16px 4%;gap:16px}main{max-width:1560px;paddin
 select,input[type=text],input[type=datetime-local],input:not([type]){background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px;max-width:100%}.config{margin-top:20px}.native-chart{height:400px;max-width:100%;margin-top:20px}.small-chart{height:220px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}h3{margin-top:26px}.control{padding:9px 12px}@media(max-width:750px){nav a{margin-left:10px}.native-chart{height:320px}.config label{max-width:100%;width:100%}.config input,.config select{width:100%}}
 
 main{overflow-wrap:anywhere}nav{flex-wrap:wrap}.logic-grid>*{min-width:0}
+
+[data-run][aria-pressed=true]{border-color:var(--lime);color:var(--lime)}#run-research details{margin:18px 0}#run-research summary{cursor:pointer;font-weight:600}

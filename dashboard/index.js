@@ -1,7 +1,7 @@
 let state,paper={},live={},filter='all';
 function options(){
  const f=new FormData($('#config')),o=Object.fromEntries(f);
- o.minutes=Number(o.minutes);o.capital=Number(o.capital);o.position_size=Number(o.position_size)/100;
+ o.allow_gaps=f.has("allow_gaps");o.minutes=Number(o.minutes);o.capital=Number(o.capital);o.position_size=Number(o.position_size)/100;
  o.parameters=JSON.parse(o.parameters);o.slippage_probability=Number(o.slippage_probability);
  o.start=o.start?o.start+'Z':null;o.end=o.end?o.end+'Z':null;o.commission=o.commission||null;
  return o;

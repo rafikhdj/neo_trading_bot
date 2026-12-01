@@ -238,7 +238,7 @@ async def fetch_bars(instrument_id, minutes, start, end, path=CATALOG, client=No
             b.close,
             b.volume,
             b.ts_event + step_ns,
-            max(b.ts_init, b.ts_event + step_ns),
+            b.ts_event + step_ns,
         )
         for b in Bar.from_pyo3_list(values)
         if left.value <= b.ts_event

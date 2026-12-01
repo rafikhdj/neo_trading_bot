@@ -25,6 +25,7 @@ DEFAULT_CONFIG = {
     "parameters": {},
     "slippage_probability": 0.0,
     "commission": None,
+    "allow_gaps": False,
 }
 
 
@@ -45,7 +46,27 @@ class BacktestApp:
             reverse=True,
         ):
             try:
-                result.append(json.loads(path.read_text()))
+                entry = json.loads(path.read_text())
+                if entry.get("status") == "running" and entry.get("owner_pid"):
+                    import os
+
+                    try:
+                        os.kill(entry["owner_pid"], 0)
+                    except ProcessLookupError:
+                        from trading.storage import atomic_json
+                        from trading.experiments import save_artifacts
+
+                        entry.update(
+                            status="failed",
+                            error={
+                                "type": "InterruptedRun",
+                                "message": "Backtest process stopped before a final result; no automatic replay.",
+                            },
+                        )
+                        atomic_json(path.with_name("error.json"), entry)
+                        save_artifacts(entry, path.parent)
+                        atomic_json(path, entry)
+                result.append(entry)
             except (OSError, ValueError):
                 continue
         return result
@@ -83,15 +104,7 @@ class BacktestApp:
             "running": running,
             "config": config,
             "strategies": rows,
-            "experiments": [
-                {
-                    "id": e["id"],
-                    "config": e["config"],
-                    "status": e["status"],
-                    "duration_seconds": e["duration_seconds"],
-                }
-                for e in experiments
-            ],
+            "experiments": experiments,
         }
 
     def markets(self):
@@ -121,6 +134,10 @@ class BacktestApp:
         ):
             raise ConfigurationError(
                 "L’exchange sélectionné ne correspond pas à l’instrument."
+            )
+        if not isinstance(options.get("allow_gaps", False), bool):
+            raise ConfigurationError(
+                "La dérogation de données doit être un booléen explicite."
             )
         name = options.get("strategy")
         specs = get_strategies()
@@ -161,6 +178,7 @@ class BacktestApp:
     def run(self, names, config):
         try:
             for key in names:
+                output = self.path / "experiments" / uuid4().hex
                 with self.lock:
                     self.rows[key] = {"status": "running"}
                 try:
@@ -177,14 +195,27 @@ class BacktestApp:
                         slippage_probability=config["slippage_probability"],
                         commission=config["commission"],
                     )
-                    result = execute(native, self.path / "experiments" / uuid4().hex)
+                    result = execute(
+                        native,
+                        output,
+                        allow_gaps=config.get("allow_gaps", False),
+                    )
                     with self.lock:
                         self.rows[key] = {"status": "done", "result": overview(result)}
                 except Exception as error:
+                    failure_path = output / "error.json"
+                    failure = (
+                        json.loads(failure_path.read_text())
+                        if failure_path.is_file()
+                        else None
+                    )
                     with self.lock:
                         self.rows[key] = {
                             "status": "error",
-                            "error": f"Backtest natif interrompu ({type(error).__name__}) ; vérifier période, données et paramètres.",
+                            "error": failure["error"]["message"]
+                            if failure
+                            else f"Backtest natif interrompu ({type(error).__name__}) ; vérifier période, données et paramètres.",
+                            "result": failure,
                         }
         finally:
             with self.lock:
@@ -221,6 +252,13 @@ class BacktestApp:
 
 def handler_for(app):
     class Handler(BaseHTTPRequestHandler):
+        def handle(self):
+            try:
+                super().handle()
+            except (ConnectionResetError, BrokenPipeError):
+                # A closed browser tab or canceled fetch is not a server failure.
+                self.close_connection = True
+
         def send(self, status, payload, content_type="application/json"):
             body = (
                 json.dumps(clean(payload), ensure_ascii=False, allow_nan=False).encode()
@@ -258,6 +296,28 @@ def handler_for(app):
                             for k, v in payload.items()
                         }
                 self.send(200, payload)
+                return
+            if parsed.path == "/api/export":
+                import re
+                from trading.experiments import export_zip
+
+                query = parse_qs(parsed.query)
+                key = query.get("id", [""])[0]
+                directory = app.path / "experiments" / key
+                if (
+                    not re.fullmatch("[a-f0-9]{32}", key)
+                    or not (directory / "config.json").is_file()
+                ):
+                    self.send(404, {"error": "Expérience introuvable"})
+                    return
+                try:
+                    payload = export_zip(
+                        directory, query.get("market_data", ["0"])[0] == "1"
+                    )
+                except ConfigurationError as error:
+                    self.send(400, {"error": str(error)})
+                    return
+                self.send(200, payload, "application/zip")
                 return
             if parsed.path == "/api/experiment":
                 key = parse_qs(parsed.query).get("id", [""])[0]

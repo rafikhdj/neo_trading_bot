@@ -111,7 +111,7 @@ def test_last_bar_fill_updates_observed_equity_from_native_account(
             str(instrument.id),
             path=path,
             parameters={"short_window": 1, "long_window": 30},
-            start=frame.timestamp.iloc[0].isoformat(),
+            start=(frame.timestamp.iloc[0] + pd.Timedelta(minutes=5)).isoformat(),
         ),
         tmp_path / "last-bar",
         tearsheet=False,
@@ -145,7 +145,11 @@ def test_all_twelve_keep_the_exact_quantitative_signals(name, native_catalog, tm
     catalog(path).write_data(bars)
     result = execute(
         research_config(
-            name, str(instrument.id), path=path, start="2026-02-01", end="2026-02-05"
+            name,
+            str(instrument.id),
+            path=path,
+            start="2026-02-01T00:05:00Z",
+            end=(frame.timestamp.iloc[-1] + pd.Timedelta(minutes=5)).isoformat(),
         ),
         tmp_path / name,
         tearsheet=False,
@@ -541,3 +545,22 @@ async def _build(profile, path):
     from trading.runtime import build_node
 
     return build_node(profile, path, asyncio.get_running_loop())
+
+
+def test_reports_accept_mixed_iso_fractional_account_timestamps(monkeypatch):
+    from types import SimpleNamespace
+    from trading import reporting
+
+    monkeypatch.setattr(reporting, "native_reports", lambda engine: {})
+    engine = SimpleNamespace(cache=SimpleNamespace(accounts=lambda: []))
+    observer = SimpleNamespace(
+        bars=[],
+        equity=[
+            {"timestamp": "2026-12-01T10:00:00+00:00", "equity": 50.0},
+            {"timestamp": "2026-12-01T10:05:00+00:00", "equity": 50.1},
+            {"timestamp": "2026-12-01T10:05:00.844045+00:00", "equity": 49.9},
+        ],
+    )
+    result = reporting.report_payload(engine, observer, None, False)
+    assert result["equity_curve"] == observer.equity
+    assert result["chart_statistics"]["max_drawdown"] > 0

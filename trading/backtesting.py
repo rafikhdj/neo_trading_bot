@@ -8,6 +8,7 @@ from time import perf_counter
 from uuid import uuid4
 
 import msgspec
+from strategies import get_strategies
 from nautilus_trader.backtest.config import (
     BacktestRunConfig,
     BacktestVenueConfig,
@@ -33,6 +34,37 @@ class CurrentInstrumentCatalog(ParquetDataCatalog):
     Native Node otherwise loads every definition, and an older one can replace
     the latest rates. This is snapshot selection, not an execution model.
     """
+
+    def query(self, *args, **kwargs):
+        from nautilus_trader.model.data import Bar
+        import pandas as pd
+
+        if kwargs.get("data_cls") is not Bar:
+            return super().query(*args, **kwargs)
+        # Catalog range predicates use ts_init. Read the selected bar streams
+        # before applying the historical close bounds, otherwise REST reception
+        # times can exclude valid earlier candles before normalization.
+        start, end = kwargs.get("start"), kwargs.get("end")
+        values = super().query(*args, **{**kwargs, "start": None, "end": None})
+        left = pd.Timestamp(start).value if start is not None else None
+        right = pd.Timestamp(end).value if end is not None else None
+        return [
+            Bar(
+                b.bar_type,
+                b.open,
+                b.high,
+                b.low,
+                b.close,
+                b.volume,
+                b.ts_event,
+                b.ts_event,
+            )
+            if b.ts_init != b.ts_event
+            else b
+            for b in values
+            if (left is None or b.ts_event >= left)
+            and (right is None or b.ts_event <= right)
+        ]
 
     def instruments(self, *args, **kwargs):
         latest = {}
@@ -196,7 +228,9 @@ def validate_run(config):
                         )
 
 
-def execute(config, output=None, tearsheet=True):
+def execute(config, output=None, tearsheet=True, allow_gaps=False):
+    if not isinstance(allow_gaps, bool):
+        raise ConfigurationError("allow_gaps must be an explicit boolean.")
     if isinstance(config, dict):
         config = BacktestRunConfig.parse(msgspec.json.encode(config))
     config = msgspec.structs.replace(
@@ -223,14 +257,47 @@ def execute(config, output=None, tearsheet=True):
                         currencies.add(code)
         venues.append(msgspec.structs.replace(venue, starting_balances=balances))
     config = msgspec.structs.replace(config, venues=venues)
-    validate_run(config)
     output = Path(output) if output else ROOT / "experiments" / uuid4().hex
     output.mkdir(parents=True, exist_ok=False)
     serialized_config = json.loads(config.json())
     atomic_json(output / "config.json", serialized_config)
+    import os
+    from datetime import datetime, timezone
+    from .experiments import data_quality, performance, save_artifacts
+
+    from . import NAUTILUS_VERSION
+
+    code_hash = hashlib.sha256()
+    for source in sorted(Path(__file__).parent.glob("*.py")):
+        code_hash.update(source.name.encode() + source.read_bytes())
+    provenance = {
+        "nautilus_version": NAUTILUS_VERSION,
+        "owner_pid": os.getpid(),
+        "integration_sha256": code_hash.hexdigest(),
+    }
+    created_at = datetime.now(timezone.utc).isoformat()
+    atomic_json(
+        output / "overview.json",
+        {
+            "id": output.name,
+            "status": "running",
+            "created_at": created_at,
+            **provenance,
+            "config": serialized_config,
+            "duration_seconds": 0,
+        },
+    )
     node = None
+    quality = None
     started = perf_counter()
     try:
+        validate_run(config)
+        quality = data_quality(config, allow_gaps)
+        atomic_json(output / "data_quality.json", quality)
+        if quality["status"] == "blocked":
+            raise ConfigurationError(
+                "Historical dataset incomplete or invalid; inspect data_quality.json. Explicit allow_gaps is required for gaps."
+            )
         node = CatalogNode([config])
         node.build()
         engine = node.get_engine(config.id)
@@ -258,9 +325,20 @@ def execute(config, output=None, tearsheet=True):
             raise RuntimeError("Native run returned no result.")
         if any(strategy.is_faulted for strategy in engine.trader.strategies()):
             raise RuntimeError("A native strategy faulted during execution.")
+        initial_equity = None
+        if len(config.venues) == 1:
+            funding = [v.split() for v in config.venues[0].starting_balances]
+            currency = funding[0][-1]
+            if all(parts[-1] == currency or float(parts[0]) == 0 for parts in funding):
+                initial_equity = sum(
+                    float(parts[0]) for parts in funding if parts[-1] == currency
+                )
         result = {
             "id": output.name,
             "status": "completed",
+            "created_at": created_at,
+            **provenance,
+            "data_quality": quality,
             "engine": "nautilus_trader",
             "config": serialized_config,
             "duration_seconds": perf_counter() - started,
@@ -271,7 +349,7 @@ def execute(config, output=None, tearsheet=True):
                 "last_event_ns": results[0].backtest_end,
                 "native_event_count": results[0].iterations,
             },
-            **report_payload(engine, observer, output, tearsheet),
+            **report_payload(engine, observer, output, tearsheet, initial_equity),
         }
         result["signals"] = {
             str(s.id): getattr(s, "signals", []) for s in engine.trader.strategies()
@@ -303,6 +381,8 @@ def execute(config, output=None, tearsheet=True):
             "Marked-equity charts require valuation in one quote currency; no invented FX conversion.",
             "OHLCV simulation is not an observed order book; tick/L2/L3 liquidity requires corresponding catalog data and native venue configuration.",
         ]
+        result["metrics"] = performance(result)
+        save_artifacts(result, output)
         atomic_json(output / "result.json", result)
         atomic_json(output / "overview.json", overview(result))
         return result
@@ -310,15 +390,31 @@ def execute(config, output=None, tearsheet=True):
         # No raw framework exceptions in API responses: native configs may later contain sensitive fields.
         failure = {
             "id": output.name,
-            "status": "error",
+            "status": "failed",
+            "created_at": created_at,
+            **provenance,
+            "data_quality": quality,
+            "strategies": [
+                {
+                    "name": s.config.get("strategy_name", s.strategy_path),
+                    "parameters": s.config.get("parameters", {}),
+                    "source_hash": get_strategies()
+                    .get(s.config.get("strategy_name"), {})
+                    .get("source_hash"),
+                }
+                for s in (config.engine.strategies or [])
+            ],
             "engine": "nautilus_trader",
             "config": serialized_config,
             "duration_seconds": perf_counter() - started,
             "error": {
                 "type": type(error).__name__,
-                "message": "Native backtest failed; inspect configuration, period and local data.",
+                "message": str(error)
+                if isinstance(error, ConfigurationError)
+                else "Native backtest failed; inspect configuration, period and local data.",
             },
         }
+        save_artifacts(failure, output)
         atomic_json(output / "error.json", failure)
         atomic_json(output / "overview.json", failure)
         raise

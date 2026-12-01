@@ -1,0 +1,52 @@
+{
+  "status": "blocked",
+  "allow_gaps": false,
+  "policy": "Any missing bar blocks by default. Override permits gaps only, never corrupt OHLCV. Closed timestamps, inclusive native bounds; no interpolation. Tick/book validation remains native.",
+  "datasets": [
+    {
+      "bar_type": "BTC/EUR.KRAKEN-5-MINUTE-LAST-EXTERNAL",
+      "interval_ns": 300000000000,
+      "catalog_path": "runtime/catalog",
+      "expected": 12285,
+      "available": 5671,
+      "coverage": 0.4616198616198616,
+      "missing_count": 6614,
+      "missing_ranges": [
+        {
+          "start_ns": 1793327400000000000,
+          "end_ns": 1793329800000000000,
+          "count": 9,
+          "start": "2026-10-30T02:30:00+00:00",
+          "end": "2026-10-30T03:10:00+00:00"
+        },
+        {
+          "start_ns": 1793796600000000000,
+          "end_ns": 1795164900000000000,
+          "count": 4562,
+          "start": "2026-11-04T12:50:00+00:00",
+          "end": "2026-11-20T08:55:00+00:00"
+        },
+        {
+          "start_ns": 1795519800000000000,
+          "end_ns": 1796132400000000000,
+          "count": 2043,
+          "start": "2026-11-24T11:30:00+00:00",
+          "end": "2026-12-01T13:40:00+00:00"
+        }
+      ],
+      "duplicates": 0,
+      "chronological": true,
+      "invalid_ohlcv": 0,
+      "incomplete": 0,
+      "aligned": true,
+      "first_close_ns": 1792454400000000000,
+      "last_close_ns": 1796139600000000000,
+      "sha256": "ebfa49e4ba32a394b9347e3eb3209083910b87349337f66c3f585dea274bba71",
+      "normalized_sha256": "b45aee24f15e965d1ffb697a048a502a18a12e56f1a6a9517093e8aad44cc02e",
+      "availability_lag_records": 24,
+      "clock_policy": "Historical native Bar ts_init is normalized to ts_event at native catalog read; source preserved. Tick/book clocks unchanged. Streaming with delayed bars is blocked; use an eager run.",
+      "invalid": false
+    }
+  ],
+  "event_datasets": []
+}

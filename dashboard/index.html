@@ -15,7 +15,7 @@
 <label>Paramètres JSON<input name="parameters" value="{}" spellcheck="false"></label>
 <label>Probabilité de glissement d'un tick<input name="slippage_probability" type="number" min="0" max="1" step=".01" value="0"></label>
 <label>Commission fixe optionnelle<input name="commission" placeholder="ex. 0.01 ZEUR"></label>
-<button id="run">Backtester</button><button type="button" class="secondary" id="create-paper">Préparer un paper</button>
+<label class="check"><input type="checkbox" name="allow_gaps">Autoriser les lacunes (dérogation enregistrée)</label><button id="run">Backtester</button><button type="button" class="secondary" id="create-paper">Préparer un paper</button>
 </form><p class="sub">CASH spot sans emprunt. Frais maker/taker de l'instrument si aucune commission fixe. Les modèles MARGIN, multi-actifs, ticks et carnets sont configurables dans la CLI native. Les stratégies qui agrègent du 5 min refusent une autre cadence.</p><div id="message" role="status" aria-live="polite"></div></section>
 <div class="toolbar"><div class="filters" role="group" aria-label="Filtres"><button data-filter="all" aria-pressed="true">Toutes</button><button data-filter="paper">En paper</button><button data-filter="live">En live</button><button data-filter="untested">À tester</button></div><input id="search" type="search" placeholder="Rechercher une stratégie…" aria-label="Rechercher une stratégie"></div>
 <section class="panel strategy-list"><div class="table-wrap"><table class="responsive-table"><thead><tr><th>Stratégie</th><th>Backtest</th><th>Environnements</th><th>P&amp;L valorisé</th><th>Drawdown observé</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></section>

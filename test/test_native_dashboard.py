@@ -151,3 +151,95 @@ def test_native_javascript_syntax_and_escape():
         )
     script = "const fs=require('fs'),vm=require('vm');vm.runInThisContext(fs.readFileSync('dashboard/common.js','utf8'));vm.runInThisContext(fs.readFileSync('dashboard/native.js','utf8'));if(reportTable([{value:'<script>bad</script>'}]).includes('<script>'))process.exit(1);if(experimentMetrics(null).pnl!==null)process.exit(2);"
     subprocess.run([binary, "-e", script], check=True, capture_output=True)
+
+
+def test_backtest_history_displays_compact_readable_rows():
+    # Use a minimal DOM in a VM: inspect actual generated HTML without a browser dependency.
+    script = r"""
+const fs=require('fs'),vm=require('vm');
+const nodes={'#search':{value:''},'#content':{},'#message':{}};
+const context=vm.createContext({console,Intl,Date,Number,JSON,encodeURIComponent,document:{querySelector:s=>nodes[s]},wireMenus:()=>{}});
+vm.runInContext(fs.readFileSync('dashboard/common.js','utf8'),context);
+vm.runInContext(fs.readFileSync('dashboard/native.js','utf8'),context);
+vm.runInContext('getJSON=()=>new Promise(()=>{})',context);
+vm.runInContext(fs.readFileSync('dashboard/backtests.js','utf8'),context);
+const result=vm.runInContext(`experimentRow({id:'1234567890',status:'error',config:{engine:{strategies:[{config:{strategy_name:'momentum',bar_type:'BTC/EUR.KRAKEN-5-MINUTE-LAST-EXTERNAL',parameters:{lookback:10}}}]}},error:{message:'<unsafe>'}})`,context);
+for(const text of ['momentum','BTC/EUR.KRAKEN','5 MINUTE','lookback = 10','Erreur','Détails','&lt;unsafe&gt;'])if(!result.includes(text))throw Error(text);
+if(result.includes('strategy_name')||result.includes('tearsheet.html')||result.includes('<unsafe>'))throw Error('Raw config, nonexistent report or unsafe HTML');
+context.URLSearchParams=URLSearchParams;context.location={search:'?name=moving_average'};
+const strategyScript=fs.readFileSync('dashboard/strategy.js','utf8');
+vm.runInContext(strategyScript.slice(0,strategyScript.lastIndexOf('(async()=>')),context);
+vm.runInContext("getJSON=async()=>({config:{engine:{strategies:[{config:{strategy_name:'rsi'}}]}}})",context);
+vm.runInContext("loadRun('another-strategy-run')",context).then(()=>{throw Error('Mismatched strategy accepted')},e=>{if(!e.message.includes('ne correspond pas'))throw e});
+
+"""
+    subprocess.run(
+        [shutil.which("node"), "-e", script], check=True, capture_output=True
+    )
+
+
+@pytest.mark.parametrize("error_type", [ConnectionResetError, BrokenPipeError])
+def test_browser_disconnect_does_not_escape_handler(monkeypatch, error_type):
+    from http.server import BaseHTTPRequestHandler
+
+    handler_type = handler_for(None)
+    handler = object.__new__(handler_type)
+    handler.close_connection = False
+
+    def disconnected(self):
+        raise error_type("Browser disconnected")
+
+    monkeypatch.setattr(BaseHTTPRequestHandler, "handle", disconnected)
+    handler.handle()
+    assert handler.close_connection
+
+
+def test_handler_keeps_unexpected_errors_visible(monkeypatch):
+    from http.server import BaseHTTPRequestHandler
+
+    handler_type = handler_for(None)
+    handler = object.__new__(handler_type)
+
+    def unexpected(self):
+        raise RuntimeError("Unexpected application error")
+
+    monkeypatch.setattr(BaseHTTPRequestHandler, "handle", unexpected)
+    with pytest.raises(RuntimeError, match="Unexpected application error"):
+        handler.handle()
+
+
+def test_http_research_export_and_failed_history(server):
+    import io
+    import zipfile
+
+    app, url = server
+    key = "e" * 32
+    directory = app.path / "experiments" / key
+    execute(
+        research_config("moving_average", "BTC/EUR.KRAKEN", path=app.catalog_path),
+        directory,
+        tearsheet=False,
+    )
+    with urlopen(url + "/api/export?id=" + key) as response:
+        assert response.headers["Content-Type"] == "application/zip"
+        archive = zipfile.ZipFile(io.BytesIO(response.read()))
+        assert {
+            "config.json",
+            "metrics.json",
+            "data_quality.json",
+            "equity.csv",
+            "report.html",
+        } <= set(archive.namelist())
+    with pytest.raises(HTTPError):
+        urlopen(url + "/api/export?id=../../.env")
+    # The detail page exposes history selection/comparison and separate sections.
+    with urlopen(url + "/strategy?name=moving_average") as response:
+        page = response.read().decode()
+        for text in [
+            "Overview",
+            "Backtest History",
+            "Run Details",
+            "history-body",
+            "comparison",
+        ]:
+            assert text in page
