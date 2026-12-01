@@ -1,39 +1,33 @@
-let state=null,paper=null,live=null,running=false,filter='all',revision='';
-const launchErrors={};
+let state,paper={},live={},filter='all';
+function options(){
+ const f=new FormData($('#config')),o=Object.fromEntries(f);
+ o.minutes=Number(o.minutes);o.capital=Number(o.capital);o.position_size=Number(o.position_size)/100;
+ o.parameters=JSON.parse(o.parameters);o.slippage_probability=Number(o.slippage_probability);
+ o.start=o.start?o.start+'Z':null;o.end=o.end?o.end+'Z':null;o.commission=o.commission||null;
+ return o;
+}
 function render(){
  if(!state)return;
- running=state.running;$('#run').disabled=running;$('#run').textContent=running?'Calcul en cours…':'Lancer les backtests';
- const entries=new Map(Object.entries(state.strategies));
- Object.entries(paper||{}).forEach(([key,p])=>{if(!entries.has(key))entries.set(key,{name:p.name})});
- (live?.journals||[]).forEach(j=>{if(!entries.has(j.strategy))entries.set(j.strategy,{name:j.strategy})});
- if((filter==='paper'&&paper===null)||(filter==='live'&&live===null))filter='all';
- const shown=[...entries].filter(([key,row])=>strategyMatches(key,row,filter,$('#search').value,paper,live));
- $('#count').textContent=`${shown.length} / ${entries.size}`;
- $('#workspace-summary').innerHTML=`<div><strong>${entries.size}</strong><span>Stratégies</span></div><div><strong>${paper?Object.keys(paper).length:'—'}</strong><span>Portefeuilles paper</span></div><div><strong>${live?live.journals.length:'—'}</strong><span>Journaux live ${live&&!live.complete?'lisibles':''}</span></div>`;
- $('#sources-message').textContent=paper===null||live===null?'Certains états sont indisponibles : les filtres correspondants sont désactivés.':!live.complete?'Certains journaux live sont illisibles. La liste live est partielle.':'';
- $('#sources-message').hidden=!$('#sources-message').textContent;
- document.querySelectorAll('[data-filter]').forEach(b=>{b.disabled=(b.dataset.filter==='paper'&&paper===null)||(b.dataset.filter==='live'&&live===null);b.setAttribute('aria-pressed',String(b.dataset.filter===filter))});
- const open=[...document.querySelectorAll('.context-menu[open]')].map(e=>e.dataset.menu);
- $('#rows').innerHTML=shown.map(([key,row])=>{const s=row.result?.summary;return `<tr><td data-label="Stratégie" class="name">${esc(row.name||key)}<small>${esc(key)}</small></td><td data-label="Backtest"><span class="status ${row.status==='error'?'error':''}">${esc(statuses[row.status]||'Non disponible')}</span>${row.error?`<small class="error row-note">${esc(row.error)}</small>`:''}<small class="row-note">${esc(eligibilityLabels[row.eligibility?.status]||'Validation non disponible')}</small></td><td data-label="Environnement"><div class="environment">${environmentBadges(key,paper,live)}</div></td><td data-label="P&L net" class="${s?(s.pnl>=0?'positive':'negative'):''}">${s?money(s.pnl):'—'}<small class="row-note">${s?`${s.closed_trades} clôtures · ${s.closed_trades?pct(s.win_rate):'—'} gagnants`:''}</small></td><td data-label="Rendement">${s?pct(s.return):'—'}</td><td data-label="Drawdown">${s?pct(s.max_drawdown):'—'}</td><td data-label="Actions"><div class="actions"><a class="secondary" href="/strategy?name=${encodeURIComponent(key)}" target="_blank" rel="noopener noreferrer" title="Ouvrir la fiche dans un nouvel onglet">Détails</a>${contextMenu(key,row,paper,running)}</div>${launchErrors[key]?`<small class="error row-note" role="alert">${esc(launchErrors[key])}</small>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Aucune stratégie ne correspond aux filtres.</td></tr>';
- document.querySelectorAll('.context-menu').forEach(e=>{e.open=open.includes(e.dataset.menu)});wireMenus();
- document.querySelectorAll('.start-paper').forEach(button=>button.onclick=async()=>{
-  button.disabled=true;delete launchErrors[button.dataset.key];
-  try{const response=await fetch('/api/paper/'+button.dataset.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({strategy:button.dataset.key,manual:button.dataset.manual==='true'})});const data=await response.json();if(!response.ok)throw Error(data.error);location.href='/paper';}
-  catch(error){launchErrors[button.dataset.key]=error.message;$('#message').textContent=error.message;render()}
- });
- const p=state.policy;
- $('#policy').textContent=`Filtre paper : rendement > ${pct(p.min_return)}, drawdown ≤ ${pct(p.max_drawdown)}, ${p.min_closed_trades} clôtures au total et ${p.min_validation_trades} en validation. Le menu permet un lancement manuel selon les droits existants.`;
- const d=state.dataset,c=state.config;
- $('#dataset').textContent=d?`${date(d.start)} → ${date(d.end)} · ${d.candles.toLocaleString('fr-FR')} bougies · Capital ${money(c.capital)} · Frais ${pct(c.fee_rate)} · Slippage ${pct(c.slippage_rate)}${d.gaps?` · Historique discontinu : ${d.gaps} trou(s), ${d.missing_candles} bougies manquantes.`:''}`:'Aucun historique de backtest chargé.';
+ const q=$('#search').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ $('#run').disabled=state.running;
+ $('#rows').innerHTML=Object.entries(state.strategies).filter(([key,row])=>{
+  const label=(row.name+' '+key).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return label.includes(q)&&(filter==='all'||filter==='untested'&&!row.result||filter==='paper'&&Object.values(paper).some(p=>p.config?.strategy===key)||filter==='live'&&Object.values(live).some(p=>p.config?.strategy===key));
+ }).map(([key,row])=>{
+  const r=row.result,m=experimentMetrics(r),sessions=[...Object.values(paper),...Object.values(live)].filter(s=>s.config?.strategy===key);
+  return '<tr><td class="name" data-label="Stratégie">'+esc(row.name)+'<small>'+esc(key)+'</small></td><td data-label="Backtest">'+esc(statuses[row.status]||row.status)+(row.error?'<small class="error">'+esc(row.error)+'</small>':'')+'</td><td data-label="Environnements">'+sessions.map(s=>'<span class="badge">'+esc(s.config.mode+' · '+s.status)+'</span>').join(' ')+'</td><td data-label="P&L">'+money(m.pnl,m.currency)+'</td><td data-label="Drawdown">'+(m.drawdown===null?'—':pct(m.drawdown))+'</td><td data-label="Actions"><div class="actions"><a class="secondary" target="_blank" rel="noopener noreferrer" href="/strategy?name='+encodeURIComponent(key)+(r?'&experiment='+encodeURIComponent(r.id):'')+'">Détails</a><details class="context-menu"><summary aria-label="Actions">⋯</summary><div class="menu-items"><button data-configure="'+esc(key)+'">Configurer / backtester</button><a href="/paper?name='+encodeURIComponent(key)+'">Configurations paper</a><a href="/live?name='+encodeURIComponent(key)+'">Configurations live</a></div></details></div></td></tr>';
+ }).join('')||'<tr><td colspan="6" class="empty">Aucune stratégie ne correspond.</td></tr>';
+ document.querySelectorAll('[data-configure]').forEach(b=>b.onclick=()=>{$('#strategy').value=b.dataset.configure;$('#config').scrollIntoView({behavior:'smooth'});$('#config [name=parameters]').focus()});
+ wireMenus();
 }
-async function getJSON(url){const response=await fetch(url);if(!response.ok)throw Error('Source indisponible');return response.json()}
 async function load(){
- const results=await Promise.allSettled([getJSON('/api/results'),getJSON('/api/paper'),getJSON('/api/live')]);
- if(results[0].status!=='fulfilled')throw Error('Résultats indisponibles. Vérifiez le serveur.');
- state=results[0].value;paper=results[1].status==='fulfilled'?results[1].value:null;live=results[2].status==='fulfilled'?results[2].value:null;
- const next=JSON.stringify([state,paper,live]);if(next!==revision){revision=next;render()}
+ [state,paper,live]=await Promise.all(['/api/results','/api/paper','/api/live'].map(getJSON));
+ if($('#strategy').options.length===1)Object.entries(state.strategies).forEach(([key,row])=>$('#strategy').add(new Option(row.name,key)));
+ render();
 }
-$('#search').addEventListener('input',render);
- document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;render()});
-$('#config').onsubmit=async e=>{e.preventDefault();$('#message').textContent='';$('#run').disabled=true;const data=new FormData(e.target),options={refresh:data.has('refresh'),repair:data.has('repair')};for(const k of ['capital','position_size','fee_rate','slippage_rate'])options[k]=Number(data.get(k))/(k==='capital'?1:100);try{const r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(options)});const body=await r.json();if(!r.ok)throw Error(body.error||'Un calcul est déjà en cours.');await load()}catch(err){$('#message').textContent=err.message;$('#run').disabled=running}};
-async function poll(){try{await load()}catch(error){$('#message').textContent=error.message}setTimeout(poll,2000)}poll();
+$('#search').oninput=render;
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()});
+$('#config').onsubmit=async e=>{e.preventDefault();try{await postJSON('/api/run',options());await load()}catch(e){$('#message').textContent=e.message}};
+$('#create-paper').onclick=async()=>{try{const o=options();if(o.strategy==='all')throw Error('Choisir une seule stratégie pour cette configuration paper.');const r=await postJSON('/api/paper/create',o);location.href='/paper?session='+r.id}catch(e){$('#message').textContent=e.message}};
+(async()=>{try{const m=await getJSON('/api/markets');m.forEach(i=>$('#market').add(new Option(i.id+' · '+i.quote,i.id)));if(!m.length)$('#message').textContent='Catalogue vide : découvrir les instruments puis importer ou récupérer leurs données via la CLI.';await load()}catch(e){$('#message').textContent=e.message}})();
+setInterval(()=>load().catch(e=>$('#message').textContent=e.message),3000);

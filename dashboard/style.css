@@ -16,3 +16,7 @@ body{font-size:16px}header{padding:16px 4%;gap:16px}main{max-width:1560px;paddin
 @media(max-width:650px){main{padding:20px 4%}header{padding:14px 4%}nav{gap:20px}nav a{font-size:13px}.toolbar{align-items:stretch;flex-direction:column}.search-label,input[type=search]{width:100%;min-width:0}.workspace-summary{gap:6px}.workspace-summary>div{padding:12px 8px;flex-direction:column;gap:6px;align-items:flex-start}.workspace-summary span{font-size:12px}.workspace-summary strong{font-size:22px}.panel{padding:16px}.strategy-list{padding:0}.logic-grid{grid-template-columns:1fr;gap:0}.simulation-options>summary .sub{display:block;margin:8px 0}.filters button{padding:8px 11px}.menu-items{left:0;right:auto;min-width:230px;max-width:calc(100vw - 60px)}.stats .stat strong{font-size:20px}.chart{height:auto}}
 
 .context-menu.menu-below .menu-items{bottom:auto;top:calc(100% + 8px)}
+
+select,input[type=text],input[type=datetime-local],input:not([type]){background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px;max-width:100%}.config{margin-top:20px}.native-chart{height:400px;max-width:100%;margin-top:20px}.small-chart{height:220px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}h3{margin-top:26px}.control{padding:9px 12px}@media(max-width:750px){nav a{margin-left:10px}.native-chart{height:320px}.config label{max-width:100%;width:100%}.config input,.config select{width:100%}}
+
+main{overflow-wrap:anywhere}nav{flex-wrap:wrap}.logic-grid>*{min-width:0}
