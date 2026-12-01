@@ -1,5 +1,7 @@
-pandas>=2.2
+nautilus_trader[visualization]==1.231.0
+pandas==2.3.3
+numpy==2.3.5
+pyarrow==26.0.1
 requests>=2.32
-pyarrow>=18
+redis==7.1.1
 pytest>=8
-numpy>=1.26

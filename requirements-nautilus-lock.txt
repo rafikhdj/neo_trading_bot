@@ -1,24 +1,2 @@
-certifi==2026.11.20
-charset-normalizer==3.5.3
-click==8.5.1
-fsspec==2026.2.0
-idna==3.20
-iniconfig==2.3.1
-msgspec==0.23.0
-nautilus_trader==1.231.0
-numpy==2.3.5
-packaging==26.4
-pandas==2.3.3
-pluggy==1.7.0
-portion==2.6.3
-pyarrow==26.0.1
-Pygments==2.21.0
-pytest==9.2.0
-python-dateutil==4.0.0
-pytz==2026.6
-requests==2.34.2
-sortedcontainers==2.4.0
-tqdm==4.70.1
-tzdata==2026.6
-urllib3==2.8.0
-uvloop==0.22.1; sys_platform != "win32"
+# Compatibility alias: Nautilus is now the primary runtime.
+-r requirements-lock.txt
