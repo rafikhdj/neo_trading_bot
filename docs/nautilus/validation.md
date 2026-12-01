@@ -13,7 +13,7 @@ python -m pytest -q
 python -m pip check
 ```
 
-Suite complète : **220 réussis, aucun échec, aucun test ignoré**.
+Tests ciblés : **56 réussis**. Suite complète : **220 réussis, aucun échec, aucun test ignoré**.
 Les tests natifs utilisent des données synthétiques, des clients simulés et un
 Redis temporaire avec AOF/appendfsync always, arrêté en fin de fixture. Aucun
 credential réel ni connexion privée Kraken. Node vérifie la syntaxe JavaScript.
