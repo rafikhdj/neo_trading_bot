@@ -8,7 +8,7 @@ import pytest
 import requests
 
 from live_trading import verify_read_only as diagnostic
-from test.test_live_kraken import response, row
+from test.kraken_fixtures import response, row
 
 READ_PERMISSIONS = ['query-funds', 'query-open-trades', 'query-closed-trades']
 

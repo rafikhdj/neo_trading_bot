@@ -10,7 +10,7 @@ import time
 import uuid
 
 from data.kraken_private import _credentials_from_env
-from .kraken import KrakenExecutionClient
+from data.kraken_diagnostic import KrakenDiagnosticClient as KrakenExecutionClient
 
 _READS = frozenset({'GetApiKeyInfo', 'BalanceEx', 'OpenOrders', 'ClosedOrders', 'QueryOrders', 'QueryTrades'})
 _REQUIRED_PERMISSIONS = frozenset({'query-funds', 'query-open-trades', 'query-closed-trades'})
@@ -24,7 +24,7 @@ class PermissionCheckError(RuntimeError):
 
 
 class ReadOnlyValidationClient(KrakenExecutionClient):
-    """Transport et parsers live réutilisés ; aucune méthode d'écriture disponible."""
+    """Diagnostic historique indépendant ; aucune méthode d'écriture disponible."""
     def __init__(self, key, secret):
         super().__init__(key, secret)
         self.permissions_verified = False
