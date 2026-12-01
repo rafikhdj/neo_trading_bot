@@ -1,0 +1,7 @@
+# Environnement dédié, sans remplacer les dépendances de l'application historique.
+-r requirements.txt
+nautilus_trader==1.231.0
+# Le wrangler Cython stable attend un buffer writable ; pandas 3.x Copy-on-Write échoue ici.
+pandas==2.3.3
+# Évite les avertissements Timedelta pandas 2.3 / NumPy 2.5 dans ce POC testé.
+numpy==2.3.5

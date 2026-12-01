@@ -5,6 +5,10 @@ Le dashboard suit les backtests et le paper multi-stratégies. Un moteur live
 indépendant dispose d’un cycle dry-run ; il démarre désactivé. Aucun ordre réel
 n’a été envoyé pendant son développement. Voir [les commandes live](docs/live_trading.md).
 
+Une migration progressive vers NautilusTrader est disponible en POC isolé :
+[audit, installation, backtest MA 10/30 et comparaison des moteurs](docs/nautilus/README.md).
+Cette première étape reste hors ligne et conserve tous les moteurs existants.
+
 ## Installation
 
 Python 3.10 ou plus récent :
