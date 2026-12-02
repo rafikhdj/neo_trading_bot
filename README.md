@@ -34,6 +34,15 @@ Il ne démarre pas de worker ou de trading réel au lancement. Les vues de déta
 utilisent les rapports natifs, Plotly et la Tearsheet ; les expériences restent
 consultables après redémarrage.
 
+En backtest, sans commission fixe explicite, les taux maker/taker du catalogue
+sont enregistrés avec le run. Pour BTC/EUR et ETH/EUR avec un catalogue à
+0/0, le simulateur utilise le [palier spot Kraken Pro de base](https://www.kraken.com/pro/fees)
+relevé le 2 décembre 2026 : 0,40 % maker et 0,80 % taker. C'est une
+hypothèse de recherche, pas le tarif personnel ni le tarif historique de
+chaque bougie. Pour une autre paire sans taux taker, le lancement demande
+une commission fixe ou un catalogue renseigné. Les anciens résultats ne
+sont pas recalculés ; relancer pour appliquer le nouveau modèle.
+
 Les sessions utilisent le **Sandbox natif** et un Redis local avec AOF durable.
 Leur lancement reste désactivé jusqu'à activation explicite après contrôles.
 [Installation Redis et supervision](docs/nautilus/migration.md#paper-natif-et-supervision).
