@@ -23,6 +23,7 @@ from nautilus_trader.backtest.node import BacktestNode
 from nautilus_trader.config import ImportableStrategyConfig, LoggingConfig
 from nautilus_trader.persistence.catalog import ParquetDataCatalog
 
+from .backtest_fees import FEE_CONFIG_PATH, recorded_spot_fees
 from .data import CATALOG, catalog, get_instrument, bar_type
 from .reporting import Observations, ObservationConfig, report_payload, overview
 from .storage import ROOT, atomic_json
@@ -34,6 +35,10 @@ class CurrentInstrumentCatalog(ParquetDataCatalog):
     Native Node otherwise loads every definition, and an older one can replace
     the latest rates. This is snapshot selection, not an execution model.
     """
+
+    def __init__(self, *args, fee_rates=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fee_rates = fee_rates or {}
 
     def query(self, *args, **kwargs):
         from nautilus_trader.model.data import Bar
@@ -72,10 +77,20 @@ class CurrentInstrumentCatalog(ParquetDataCatalog):
             key = str(item.id)
             if key not in latest or item.ts_init > latest[key].ts_init:
                 latest[key] = item
+        for key in latest.keys() & self.fee_rates.keys():
+            item = latest[key]
+            definition = type(item).to_dict(item)
+            maker, taker = self.fee_rates[key]
+            definition.update(maker_fee=maker, taker_fee=taker)
+            latest[key] = type(item).from_dict(definition)
         return list(latest.values())
 
 
 class CatalogNode(BacktestNode):
+    # A per-run subclass binds rates for both the engine build and eager
+    # classmethod catalog loader, without shared mutable state.
+    fee_rates = None
+
     @classmethod
     def load_catalog(cls, config):
         return CurrentInstrumentCatalog(
@@ -83,7 +98,18 @@ class CatalogNode(BacktestNode):
             fs_protocol=config.catalog_fs_protocol,
             fs_storage_options=config.catalog_fs_storage_options,
             fs_rust_storage_options=config.catalog_fs_rust_storage_options,
+            fee_rates=cls.fee_rates,
         )
+
+    @classmethod
+    def for_run(cls, config):
+        rates = {}
+        for venue in config.venues:
+            model = venue.fee_model
+            if model and model.config_path == FEE_CONFIG_PATH:
+                spec = model.config
+                rates[spec["instrument_id"]] = (spec["maker_fee"], spec["taker_fee"])
+        return type("PricedCatalogNode", (cls,), {"fee_rates": rates}) if rates else cls
 
 
 def strategy_config(
@@ -153,6 +179,8 @@ def research_config(
                     config={"commission": commission, "charge_commission_once": False},
                 )
                 if commission
+                else recorded_spot_fees(instrument)
+                if venue == "KRAKEN"
                 else None,
             )
         ],
@@ -298,7 +326,7 @@ def execute(config, output=None, tearsheet=True, allow_gaps=False):
             raise ConfigurationError(
                 "Historical dataset incomplete or invalid; inspect data_quality.json. Explicit allow_gaps is required for gaps."
             )
-        node = CatalogNode([config])
+        node = CatalogNode.for_run(config)([config])
         node.build()
         engine = node.get_engine(config.id)
         # A read-only observation actor supplies chart samples from native balances.
