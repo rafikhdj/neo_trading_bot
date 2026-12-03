@@ -1,0 +1,34 @@
+[Unit]
+Description=Neo public Kraken signed trades and L2 recorder
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=debian
+Group=debian
+ExecStart=/opt/neo-kraken-micro/venv/bin/python -Bu /opt/neo-kraken-micro/collect.py --out /var/lib/neo-kraken-micro --mode full --min-free-gib 3 --max-gib 24
+StateDirectory=neo-kraken-micro
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=20s
+RestartPreventExitStatus=72
+TimeoutStopSec=15s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0077
+Nice=5
+CPUWeight=30
+MemoryHigh=192M
+MemoryMax=320M
+
+[Install]
+WantedBy=multi-user.target
