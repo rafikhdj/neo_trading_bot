@@ -122,3 +122,26 @@ Résultats : **23 tests dashboard réussis**, dont 15 nouveaux cas. Suite compl�
 `negative-infinite-intermediate-equity`, `positive-infinite-final-equity`,
 `negative-infinite-final-equity`. Aucun test exclu. Les moteurs, stratégies et
 règles de trading ne font pas partie du diff de cette livraison.
+
+## Research Lab : personnaliser les graphiques
+
+Dans la légende de **Prix et cotations**, cliquez sur Mid, Bid, Ask ou
+Transactions pour masquer ou réafficher la série sans recharger l'extrait.
+Le bouton « ? » ouvre toujours la définition. Les volumes directionnels
+peuvent aussi être masqués séparément.
+
+**Ajouter un panneau** affiche une variable sur son propre axe vertical.
+Les boutons ↑ / ↓ déplacent le panneau, × le retire. Les panneaux partagent
+toujours le zoom et le curseur. L'ordre et la visibilité sont mémorisés dans
+le navigateur ; **Affichage par défaut** rétablit la disposition initiale.
+Le réglage ne modifie ni les données brutes ni les calculs.
+
+Test navigateur facultatif (avec Playwright et Chromium installés et une
+capture scellée des trois marchés) :
+
+```sh
+python -m dashboard.research_lab_preview --port 8797 --sample-dir /chemin/capture
+node test/browser/research_lab_layout.cjs http://127.0.0.1:8797
+```
+
+Utilisez `CHROMIUM_PATH` si le navigateur n'est pas installé via Playwright.

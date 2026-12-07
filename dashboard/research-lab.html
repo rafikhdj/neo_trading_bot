@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Neo · Research Lab</title>
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/research-lab.css">
-  <script src="/research-lab.js" defer></script>
+  <link rel="stylesheet" href="/research-lab.css?v=layout-1">
+  <script src="/research-lab.js?v=layout-1" defer></script>
 </head>
 <body>
   <header><div class="logo">neo<span>·</span></div><span class="tag">Research Lab</span><span class="lab-readonly right"><i></i> Lecture seule · Historique</span></header>
@@ -35,10 +35,28 @@
           <div id="lab-empty" class="lab-empty">Sélectionnez une source, un marché et une plage UTC.</div>
           <div id="chart-stack" hidden>
             <div class="lab-viewbar"><span id="view-range"></span><div class="actions"><button type="button" class="secondary control" id="zoom-in" aria-label="Zoom avant">+</button><button type="button" class="secondary control" id="zoom-out" aria-label="Zoom arrière">−</button><button type="button" class="secondary control" id="reset-view">Réinitialiser</button></div></div>
-            <article class="lab-chart" id="price-chart"><div class="lab-chart-header"><h3>Prix et cotations</h3><div class="lab-legend"></div></div><p class="lab-series-empty" hidden></p><canvas tabindex="0" aria-label="Prix, graphique interactif : flèches pour naviguer, plus ou moins pour zoomer"></canvas></article>
-            <article class="lab-chart" id="volume-chart"><div class="lab-chart-header"><h3>Volumes exécutés</h3><div class="lab-legend"></div></div><p class="lab-series-empty" hidden></p><canvas tabindex="0" aria-label="Volumes exécutés, graphique interactif"></canvas></article>
-            <article class="lab-chart" id="metric-chart"><div class="lab-chart-header"><h3>Signal brut</h3><label class="sr-only" for="metric">Signal brut affiché</label><select id="metric"></select><div class="lab-legend"></div></div><p class="lab-series-empty" hidden></p><canvas tabindex="0" aria-label="Signal brut, graphique interactif"></canvas></article>
-            <p class="lab-hint">Glissez sur un graphique pour zoomer les trois vues, cliquez pour fixer un événement. Échap libère le curseur. Les pointillés guident la lecture entre points non adjacents du même segment ; les interruptions ne sont jamais reliées.</p>
+            <div class="lab-layout">
+              <label>Ajouter un panneau<select id="add-chart"></select></label>
+              <button type="button" class="secondary control" id="reset-layout">Affichage par défaut</button>
+              <span id="layout-status" class="sr-only" role="status"></span>
+            </div>
+            <div id="chart-panels"></div>
+            <p id="no-panels" class="lab-series-empty" hidden>Aucun panneau affiché. Utilisez « Ajouter un panneau ».</p>
+            <template id="chart-template">
+              <article class="lab-chart">
+                <div class="lab-chart-header">
+                  <h3></h3><div class="lab-legend"></div>
+                  <div class="lab-panel-actions">
+                    <button type="button" class="secondary control" data-move="-1">↑</button>
+                    <button type="button" class="secondary control" data-move="1">↓</button>
+                    <button type="button" class="secondary control" data-remove>×</button>
+                  </div>
+                </div>
+                <p class="lab-series-empty" hidden></p>
+                <canvas tabindex="0"></canvas>
+              </article>
+            </template>
+            <p class="lab-hint">Cliquez sur la légende pour masquer une série. Glissez sur un graphique pour zoomer toutes les vues, cliquez pour fixer un événement. Échap libère le curseur. Les interruptions ne sont jamais reliées.</p>
           </div>
         </section>
         <section class="panel lab-distribution" aria-labelledby="distribution-title">
