@@ -106,16 +106,47 @@
   const state = {sources:[], points:[], fields:new Set(), axis:'time', lo:0, hi:0, hover:null,
     pinned:false, drag:null, controller:null, request:0, inventoryRequest:0, native:true, frame:0,
     rangePair:'', selection:null, quality:{}, distributionRequest:0, distributionController:null, distributionKey:''};
-  const placeholders = {
-    price:'Aucun prix ou événement de cotation dans cette plage.',
-    volume:'Aucun volume exécuté associé à cet extrait.',
-    metric:'Aucun signal brut disponible dans cet extrait.',
-  };
-  const cards = ['price','volume','metric'].map(kind => ({
-    id:kind, wrap:by(kind+'-chart'), canvas:by(kind+'-chart').querySelector('canvas'),
-    legend:by(kind+'-chart').querySelector('.lab-legend'),
-    empty:by(kind+'-chart').querySelector('.lab-series-empty'), cols:[], plot:null,
-  }));
+  const priceSeries=['mid','bid','ask','trade_price'];
+  const volumeSeries=['buy_volume','sell_volume','volume'];
+  const signals=['spread','obi','tfi','log_return','depth','microprice','cvd','volatility','intensity','duration'];
+  const allPanels=['price','volume',...signals];
+  const toggles=[...priceSeries,...volumeSeries];
+  const storageKey='neo.research-lab.layout.v1';
+  const defaults=()=>({order:['price','volume','spread'], off:[]});
+  function readLayout() {
+    try {
+      const saved=JSON.parse(localStorage.getItem(storageKey));
+      if(Array.isArray(saved?.order) && Array.isArray(saved?.off)) {
+        return {order:[...new Set(saved.order.filter(k=>allPanels.includes(k)))],
+          off:[...new Set(saved.off.filter(k=>toggles.includes(k)))]};
+      }
+    } catch { /* The Lab still works when storage is denied or malformed. */ }
+    return defaults();
+  }
+  let layout=readLayout();
+  let activeCards=[];
+  const cards=allPanels.map(id=>{
+    const wrap=by('chart-template').content.firstElementChild.cloneNode(true);
+    wrap.id=id+'-chart';
+    const title=wrap.querySelector('h3');
+    title.id=id+'-title';
+    wrap.setAttribute('aria-labelledby',title.id);
+    return {id,wrap,title,canvas:wrap.querySelector('canvas'),legend:wrap.querySelector('.lab-legend'),
+      empty:wrap.querySelector('.lab-series-empty'), cols:[], plot:null};
+  });
+  const panels=new Map(cards.map(c=>[c.id,c]));
+  const panelTitle=id=>id==='price'?'Prix et cotations':id==='volume'?'Volumes exécutés':fieldLabel(id);
+  function saveLayout() {
+    try { localStorage.setItem(storageKey,JSON.stringify(layout)); }
+    catch { /* Session-local if storage is unavailable. */ }
+  }
+  function changeLayout(message,focus) {
+    saveLayout();
+    renderPanels();
+    sync();
+    by('layout-status').textContent=message;
+    (focus?.()||by('add-chart')).focus({preventScroll:true});
+  }
   function notice(msg, level='info') {
     by('lab-status').textContent = msg;
     by('lab-status').dataset.state = level;
@@ -318,18 +349,12 @@
     by('lab-empty').hidden=state.points.length>0;
     by('chart-stack').hidden=!state.points.length;
     by('lab-empty').textContent='Aucun événement exploitable pour cette sélection.';
-    const metric=by('metric');
-    const chosen=metric.value;
-    const keys=['spread','obi','tfi','log_return','depth','microprice','cvd','volatility','intensity','duration'];
-    metric.replaceChildren(...keys.filter(k=>state.fields.has(k)).map(k=>option(k,fieldLabel(k))));
-    if(state.fields.has(chosen)) metric.value=chosen;
-    metric.disabled=!metric.options.length;
     const dm=by('distribution-metric'), previous=dm.value;
     const present=Object.keys(labels).filter(k=>state.fields.has(k));
     dm.replaceChildren(...present.map(k=>option(k,fieldLabel(k))));
-    dm.value=present.includes(previous)?previous:metric.value||present[0]||'';
+    dm.value=present.includes(previous)?previous:layout.order.find(k=>signals.includes(k)&&present.includes(k))||present[0]||'';
     dm.disabled=!present.length;
-    legend();
+    renderPanels();
     sync();
   }
   async function load() {
@@ -379,14 +404,6 @@
     } finally {
       if(token===state.request) by('load').disabled=!by('pair').value;
     }
-  }
-  function charts() {
-    const price=['mid','bid','ask','trade_price'].filter(k=>state.fields.has(k));
-    // When split volume is present, avoid drawing its total on top of it.
-    const split=['buy_volume','sell_volume'].filter(k=>state.fields.has(k));
-    const volume=split.length?split:['volume'].filter(k=>state.fields.has(k));
-    const metric=by('metric').value;
-    return [price,volume,state.fields.has(metric)?[metric]:[]];
   }
   function fieldLabel(k) {
     const attr={tfi:'tfi_seconds',intensity:'intensity_seconds',volatility:'volatility_seconds'}[k];
@@ -440,17 +457,83 @@
     return wrapper;
   }
   let inspectorPoint;
-  function legend() {
-    charts().forEach((list,j)=>{
-      const c=cards[j]; c.cols=list;
-      c.legend.replaceChildren(...list.map(k=>{
-        const node=el('span'); const sw=el('i'); sw.style.backgroundColor=labels[k][1];
-        node.append(sw,document.createTextNode(fieldLabel(k)+' · '+unit(k)),metricHelp(k,'legend-'+c.id));
-        return node;
-      }));
-      c.canvas.hidden=!list.length; c.empty.hidden=!!list.length;
-      c.empty.textContent=placeholders[c.id];
+  function visibleVolume(){
+    const split=volumeSeries.slice(0,2).filter(k=>state.fields.has(k));
+    return split.length?split:volumeSeries.slice(2).filter(k=>state.fields.has(k));
+  }
+  function updateSeries(card) {
+    const {id,canvas,empty}=card;
+    const available=state.fields;
+    const panelSeries=id==='price'?priceSeries:id==='volume'?visibleVolume():[id];
+    const enabled=k=>available.has(k)&&!layout.off.includes(k);
+    card.cols=panelSeries.filter(enabled);
+    canvas.hidden=!card.cols.length;
+    empty.hidden=!!card.cols.length;
+    empty.textContent=panelSeries.some(k=>available.has(k))
+      ? 'Toutes les séries sont masquées. Cliquez sur leur nom pour les réafficher.'
+      : 'Aucune donnée pour ce panneau dans cet extrait.';
+    for(const button of card.legend.querySelectorAll('[data-series]')){
+      const k=button.dataset.series;
+      button.setAttribute('aria-pressed',String(enabled(k)));
+    }
+  }
+  function renderPanels() {
+    const container=by('chart-panels');
+    activeCards=layout.order.map(k=>panels.get(k));
+    for(const card of cards) if(card.wrap.parentNode===container && !layout.order.includes(card.id)) card.wrap.remove();
+    activeCards.forEach((card,j)=>{
+      const {id,wrap,title,canvas,legend}=card;
+      if(container.children[j]!==wrap) container.insertBefore(wrap,container.children[j]||null);
+      title.textContent=panelTitle(id);
+      canvas.setAttribute('aria-label',panelTitle(id)+' : flèches pour naviguer, plus ou moins pour zoomer');
+      const price=id==='price', volume=id==='volume';
+      const series=price?priceSeries:volume?visibleVolume():[id];
+      const sig=series.join(',');
+      const key=sig+series.map(k=>fieldLabel(k)+unit(k)).join('|')+series.map(k=>state.fields.has(k)?'1':'0').join('');
+      if(legend.dataset.key!==key){
+        legend.dataset.key=key;
+        legend.replaceChildren(...series.map(k=>{
+          const item=el('span',undefined,'lab-legend-item');
+          const sw=el('i'); sw.style.backgroundColor=labels[k][1];sw.setAttribute('aria-hidden','true');
+          const label=fieldLabel(k)+' · '+unit(k);
+          if(price||volume){
+            const button=el('button',undefined,'lab-series-toggle');
+            button.type='button';
+            button.dataset.series=k;
+            button.disabled=!state.fields.has(k);
+            if(button.disabled) button.title='Aucune donnée dans cet extrait';
+            button.append(sw,document.createTextNode(label));
+            button.addEventListener('click',()=>{
+              const off=layout.off.includes(k);
+              if(off) layout.off=layout.off.filter(v=>v!==k);
+              else layout.off.push(k);
+              saveLayout();
+              updateSeries(card);
+              sync();
+            });
+            item.append(button);
+          }else item.append(sw,document.createTextNode(label));
+          item.append(metricHelp(k,'legend-'+id));
+          return item;
+        }));
+      }
+      const up=wrap.querySelector('[data-move="-1"]'),down=wrap.querySelector('[data-move="1"]'),remove=wrap.querySelector('[data-remove]');
+      up.disabled=j===0; down.disabled=j===activeCards.length-1;
+      for(const [button,action] of [[up,'Monter'],[down,'Descendre'],[remove,'Retirer']]){
+        button.setAttribute('aria-label',action+' : '+panelTitle(id));
+        button.title=action+' ce panneau';
+      }
+      updateSeries(card);
     });
+    by('no-panels').hidden=!!activeCards.length;
+    const add=by('add-chart'), available=allPanels.filter(k=>!layout.order.includes(k));
+    const prompt=option('',available.length?'Choisir…':'Tous les panneaux sont affichés');
+    add.replaceChildren(prompt,...available.map(k=>{
+      const hasData=k==='price'?priceSeries.some(x=>state.fields.has(x)):
+        k==='volume'?volumeSeries.some(x=>state.fields.has(x)):state.fields.has(k);
+      return option(k,panelTitle(k)+(hasData?'':' · sans données'));
+    }));
+    add.disabled=!available.length;
   }
   const coord=(p,j)=>state.axis==='time' ? p.t : state.native ? Number(p.i) : j+1;
   function xMap(v,w) {
@@ -604,7 +687,7 @@
       }
     }
     if(!state.frame) state.frame=requestAnimationFrame(()=>{
-      state.frame=0; cards.forEach(draw);
+      state.frame=0; activeCards.forEach(draw);
     });
   }
   function clearDistribution(){
@@ -704,6 +787,19 @@
   }
   for(const card of cards){
     const c=card.canvas;
+    for(const button of card.wrap.querySelectorAll('[data-move]')){
+      button.addEventListener('click',()=>{
+        const j=layout.order.indexOf(card.id),to=j+Number(button.dataset.move);
+        if(j<0||to<0||to>=layout.order.length) return;
+        [layout.order[j],layout.order[to]]=[layout.order[to],layout.order[j]];
+        changeLayout(panelTitle(card.id)+' déplacé en position '+(to+1)+'.',()=>
+          button.disabled?card.wrap.querySelector('[data-move]:not([disabled])'):button);
+      });
+    }
+    card.wrap.querySelector('[data-remove]').addEventListener('click',()=>{
+      layout.order=layout.order.filter(k=>k!==card.id);
+      changeLayout(panelTitle(card.id)+' retiré.');
+    });
     c.addEventListener('pointermove',e=>{
       const idx=byPointer(card,e);
       if(state.drag){state.drag.b=idx;state.hover=idx;sync();}
@@ -747,7 +843,16 @@
   by('query').addEventListener('submit',e=>{e.preventDefault();load();});
   by('source').addEventListener('change',()=>selectPairs());
   by('pair').addEventListener('change',()=>{defaultRange();refreshDays();});
-  by('metric').addEventListener('change',()=>{legend();sync();});
+  by('add-chart').addEventListener('change',e=>{
+    const id=e.target.value;
+    if(!panels.has(id)||layout.order.includes(id)) return;
+    layout.order.push(id);
+    changeLayout(panelTitle(id)+' ajouté.',()=>by('add-chart').disabled?panels.get(id).wrap.querySelector('[data-remove]'):null);
+  });
+  by('reset-layout').addEventListener('click',()=>{
+    layout=defaults();
+    changeLayout('Affichage par défaut rétabli.',()=>by('reset-layout'));
+  });
   by('refresh-inventory').addEventListener('click',()=>inventory());
   by('zoom-in').addEventListener('click',()=>scale(.5));
   by('zoom-out').addEventListener('click',()=>scale(2));

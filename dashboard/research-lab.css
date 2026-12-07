@@ -20,3 +20,14 @@
 .lab-glossary-entry[open] summary{color:var(--lime)}
 .lab-glossary-entry p{margin:9px 0 0;font-size:13px;line-height:1.55}
 @media(max-width:560px){.lab-legend .lab-metric-help .lab-indicator-tip{left:0;right:auto}}
+.lab-layout{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:8px;color:var(--muted)}
+.lab-layout label{font-size:11px;gap:4px;max-width:100%}
+.lab-layout select{height:31px;padding:4px 8px;font-size:12px;max-width:100%}
+.lab-layout button,.lab-panel-actions button{font-size:11px;padding:4px 7px}
+.lab-panel-actions{display:flex;gap:4px;margin-left:auto}
+.lab-panel-actions button{min-width:28px;line-height:1.2}
+.lab-series-toggle{display:inline-flex;align-items:center;gap:4px;padding:3px 4px;background:transparent;color:inherit;border:1px solid transparent;border-radius:4px;font:inherit;white-space:nowrap;cursor:pointer}
+.lab-series-toggle:hover,.lab-series-toggle:focus-visible{border-color:var(--lime);color:var(--text)}
+.lab-series-toggle[aria-pressed=false]{text-decoration:line-through;color:var(--muted)}
+.lab-series-toggle[aria-pressed=false] i{opacity:.35}
+.lab-series-toggle:disabled{opacity:.65;cursor:default}
