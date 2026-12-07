@@ -26,6 +26,60 @@
     intensity: ['Intensité des transactions', '#b4d987', 'trades/s'],
     duration: ['Durée inter-transactions', '#d4a9f5', 's'],
   };
+  // Help describes the exact fields returned by research_lab_data.py.
+  const glossary = {
+    trade_price: ['Prix d’une transaction réellement exécutée sur Kraken.',
+      'Chaque point de cette série est le prix d’un échange enregistré, pas une cotation du carnet. L’affichage peut en échantillonner une partie.',
+      'Quelqu’un achète 0,02 BTC à 43 760,10 €. La série Transactions affiche 43 760,10 € et le volume exécuté vaut 0,02 BTC.'],
+    bid: ['Meilleur prix auquel quelqu’un propose d’acheter.',
+      'Le bid est le prix le plus élevé parmi les ordres d’achat du carnet. Cette offre n’est pas encore une transaction.',
+      'Le meilleur acheteur propose 43 760 €. Une vente agressive peut rencontrer ce prix si la quantité est encore disponible.'],
+    ask: ['Meilleur prix auquel quelqu’un propose de vendre.',
+      'L’ask est le prix le plus bas parmi les ordres de vente du carnet. Il peut monter si l’offre la moins chère est retirée, sans qu’aucune transaction n’ait lieu.',
+      'Le meilleur vendeur propose 43 760,10 €. Si son offre est retirée et que l’offre suivante est à 43 761 €, l’ask passe à 43 761 €.'],
+    mid: ['Milieu entre le meilleur bid et le meilleur ask.',
+      'Mid = (bid + ask) / 2. C’est un repère de prix, pas un prix d’exécution garanti.',
+      'Bid 43 760 € et ask 43 760,10 € donnent un mid de 43 760,05 €.'],
+    volume: ['Quantité échangée sur cet événement, en unités de l’actif.',
+      'Le volume est exprimé en BTC, ETH ou SOL, pas en euros. Un événement de cotation n’ajoute pas de volume exécuté.',
+      'Un échange de 0,02 BTC à 43 760 € donne un volume de 0,02 BTC et un montant échangé de 875,20 €.'],
+    buy_volume: ['Quantité échangée à l’initiative de l’acheteur.',
+      'Un achat est dit agressif quand un acheteur rencontre une offre de vente déjà présente. Chaque échange a aussi un vendeur ; « acheteur » désigne ici qui a pris la liquidité.',
+      'Un acheteur prend une offre de 0,02 BTC : le volume acheteur augmente de 0,02 BTC, le volume vendeur agressif de 0.'],
+    sell_volume: ['Quantité échangée à l’initiative du vendeur.',
+      'Une vente est dite agressive quand un vendeur rencontre une offre d’achat déjà présente. « Vendeur » désigne ici qui a pris la liquidité.',
+      'Un vendeur frappe le bid pour 0,03 BTC : le volume vendeur augmente de 0,03 BTC, le volume acheteur agressif de 0.'],
+    cvd: ['Cumul des volumes acheteurs agressifs moins les volumes vendeurs.',
+      'CVD = somme des quantités achetées agressivement − somme des quantités vendues agressivement. Le cumul peut inclure le contexte précédant l’écran et repart à zéro à une rupture de données, pas à une heure fixe.',
+      'Deux achats de 0,04 et 0,02 BTC, puis une vente de 0,03 BTC, donnent un CVD de +0,03 BTC sur ce segment.'],
+    log_return: ['Variation logarithmique du mid depuis la cotation précédente.',
+      'R = ln(mid actuel / mid précédent) sur le flux du carnet. Sans cotation précédente valable, le rendement manque. Une valeur de 0 indique un mid inchangé.',
+      'Un mid qui passe de 100 € à 101 € donne ln(101/100) ≈ 0,00995, soit environ 0,995 % en rendement logarithmique.'],
+    spread: ['Écart bid–ask rapporté au mid, en points de base.',
+      'Spread (pb) = 10 000 × (ask − bid) / mid. 1 pb = 0,01 %. Le spread est un coût de marché distinct de la commission.',
+      'Avec bid 99,95 € et ask 100,05 €, le mid vaut 100 € et le spread vaut 10 pb.'],
+    obi: ['Déséquilibre des quantités au meilleur bid et au meilleur ask.',
+      'Order Book Imbalance = (Q_bid − Q_ask) / (Q_bid + Q_ask). Il décrit la liquidité affichée au meilleur niveau. Un signe positif indique plus de quantité au bid, pas nécessairement une hausse à venir.',
+      '3 BTC au meilleur bid et 1 BTC au meilleur ask donnent (3 − 1) / (3 + 1) = +0,50. Aucun de ces BTC n’a besoin d’être échangé.'],
+    tfi: ['Déséquilibre du montant réellement échangé par les acheteurs et vendeurs agressifs.',
+      'Trade Flow Imbalance = (V_achats − V_ventes) / (V_achats + V_ventes), sur la fenêtre indiquée. V est le montant échangé en euros, pas la quantité affichée au carnet. Sans échanges ni contexte suffisant, le TFI n’est pas calculé.',
+      '7 000 € initiés par des acheteurs et 3 000 € par des vendeurs donnent (7 000 − 3 000) / 10 000 = +0,40.'],
+    depth: ['Quantité disponible dans les dix premiers niveaux de chaque côté.',
+      'La profondeur est la somme des quantités affichées jusqu’à dix niveaux au bid et dix à l’ask. Elle n’est affichée que lorsque le carnet est reconstructible et vérifiable. Elle n’est pas intégralement disponible à un prix unique.',
+      'Si les dix niveaux acheteurs totalisent 2 BTC et les dix niveaux vendeurs 1,5 BTC, la profondeur affichée est de 3,5 BTC.'],
+    microprice: ['Milieu bid–ask ajusté par les quantités au meilleur niveau.',
+      'Microprice = (ask × Q_bid + bid × Q_ask) / (Q_bid + Q_ask). Une file acheteuse plus importante rapproche le microprice de l’ask. Ce n’est ni un prix exécuté ni une prévision certaine.',
+      'Bid 99 €, ask 101 €, 3 unités au bid et 1 à l’ask : mid = 100 €, microprice = (101 × 3 + 99 × 1) / 4 = 100,50 €.'],
+    volatility: ['Amplitude cumulée des variations du mid sur la fenêtre.',
+      'Volatilité réalisée = racine carrée de la somme des log-rendements au carré sur la fenêtre affichée. Elle est non annualisée et ne donne pas la direction du mouvement.',
+      'Deux log-rendements de +0,10 % et −0,20 % donnent √(0,001² + 0,002²) ≈ 0,224 %.'],
+    intensity: ['Nombre moyen de transactions exécutées par seconde sur la fenêtre.',
+      'Intensité = nombre de transactions sur la fenêtre / durée de la fenêtre en secondes. Elle ne compte ni les changements de cotation ni le montant échangé.',
+      '13 transactions en 60 secondes donnent 13 / 60 ≈ 0,217 transaction par seconde.'],
+    duration: ['Temps écoulé depuis la précédente transaction, en secondes.',
+      'Le Lab soustrait les horodatages de réception de deux transactions successives du même marché, dans le même segment. La première transaction après une rupture n’a pas de durée comparable.',
+      'Transactions reçues à 21:42:50,000 puis à 21:42:51,250 UTC : durée = 1,25 seconde.'],
+  };
   const number = new Intl.NumberFormat('fr-FR', {maximumSignificantDigits: 8});
   const axisNum = new Intl.NumberFormat('fr-FR', {maximumSignificantDigits: 5, notation: 'compact'});
   const utc = new Intl.DateTimeFormat('fr-FR', {timeZone: 'UTC', day:'2-digit', month:'2-digit',
@@ -347,12 +401,51 @@
     const canonical={decimal_log:'log',basis_points:'pb',fraction:'ratio',decimal_realized_30s:'log',trades_per_second_300s:'trades/s',trades_per_second:'trades/s',seconds:'s'};
     return typeof custom==='string' ? canonical[custom] || custom : u;
   }
+  const glossaryDialog=by('indicator-glossary');
+  const glossaryEntries=new Map();
+  for(const [key,[short,definition,example]] of Object.entries(glossary)){
+    const entry=el('details',undefined,'lab-glossary-entry');
+    const summary=el('summary',labels[key][0]);
+    const eg=el('p');eg.append(el('strong','Exemple : '),document.createTextNode(example));
+    entry.append(summary,el('p',definition),eg);
+    by('indicator-glossary-list').append(entry);
+    glossaryEntries.set(key,{entry,summary});
+  }
+  function openGlossary(key){
+    for(const [field,{entry}] of glossaryEntries) entry.open=field===key;
+    glossaryDialog.showModal();
+    const selected=glossaryEntries.get(key);
+    if(selected){
+      selected.summary.focus({preventScroll:true});
+      selected.entry.scrollIntoView({block:'nearest'});
+    }else{
+      by('glossary-close').focus();
+      glossaryDialog.scrollTop=0;
+    }
+  }
+  by('open-indicator-glossary').addEventListener('click',()=>openGlossary());
+  by('glossary-close').addEventListener('click',()=>glossaryDialog.close());
+  function metricHelp(k,place){
+    const wrapper=el('span',undefined,'lab-metric-help');
+    const button=el('button','?','lab-metric-help-button');
+    const tip=el('span',glossary[k][0],'lab-indicator-tip');
+    tip.id='indicator-tip-'+place+'-'+k;
+    tip.setAttribute('role','tooltip');
+    button.type='button';
+    button.setAttribute('aria-label','Aide : '+fieldLabel(k));
+    button.setAttribute('aria-describedby',tip.id);
+    button.setAttribute('aria-haspopup','dialog');
+    button.addEventListener('click',()=>openGlossary(k));
+    wrapper.append(button,tip);
+    return wrapper;
+  }
+  let inspectorPoint;
   function legend() {
     charts().forEach((list,j)=>{
       const c=cards[j]; c.cols=list;
       c.legend.replaceChildren(...list.map(k=>{
         const node=el('span'); const sw=el('i'); sw.style.backgroundColor=labels[k][1];
-        node.append(sw,document.createTextNode(fieldLabel(k)+' · '+unit(k)));
+        node.append(sw,document.createTextNode(fieldLabel(k)+' · '+unit(k)),metricHelp(k,'legend-'+c.id));
         return node;
       }));
       c.canvas.hidden=!list.length; c.empty.hidden=!!list.length;
@@ -487,7 +580,7 @@
       ? timeStr(p.t)+' · '+(state.native?'#'+display(p.i):'reçu #'+display(state.hover+1))+
         (p.segment!==undefined && p.segment!==null ? ' · segment '+p.segment : '')+
         (p.kind ? ' · '+({trade:'transaction',quote:'cotation'}[p.kind] || p.kind) : '')
-      : 'Survolez un graphique pour inspecter les valeurs brutes.';
+      : 'Survolez le graphique. Cliquez pour fixer un point et ouvrir l’aide de ses indicateurs.';
     by('clear-focus').hidden=!state.pinned;
     const metric=by('distribution-metric').value;
     const key=p && state.pinned && state.native && metric ? p.i+':'+metric+':'+by('distribution-window').value : '';
@@ -497,12 +590,18 @@
     }
     const distributionUsable=!!(key&&state.selection);
     by('load-distribution').disabled=!distributionUsable;
-    const dl=by('point-fields');dl.replaceChildren();
-    if(p){
-      for(const k of Object.keys(labels)){
-        if(finite(p[k])) addKV(dl,fieldLabel(k),display(p[k])+' '+unit(k));
+    if(p!==inspectorPoint){
+      inspectorPoint=p;
+      const dl=by('point-fields');dl.replaceChildren();
+      if(p){
+        for(const k of Object.keys(labels)){
+          if(!finite(p[k])) continue;
+          const term=el('dt');
+          term.append(metricHelp(k,'inspector'),document.createTextNode(' '+fieldLabel(k)));
+          dl.append(term,el('dd',display(p[k])+' '+unit(k)));
+        }
+        if(!dl.children.length) addKV(dl,'Événement','Aucun champ affichable');
       }
-      if(!dl.children.length) addKV(dl,'Événement','Aucun champ affichable');
     }
     if(!state.frame) state.frame=requestAnimationFrame(()=>{
       state.frame=0; cards.forEach(draw);

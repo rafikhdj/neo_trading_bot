@@ -63,11 +63,19 @@
           <details id="quality-raw" hidden><summary>Détails de l’audit</summary><pre></pre></details>
         </section>
         <section class="panel lab-inspector" aria-labelledby="inspect-title">
-          <p class="eyebrow">03 / Événement</p><h2 id="inspect-title">Inspecteur</h2><p id="point-meta" class="sub">Survolez un graphique pour inspecter les valeurs brutes.</p><button id="clear-focus" class="secondary control" type="button" hidden>Libérer le curseur</button><dl id="point-fields" class="lab-kv"></dl>
+          <p class="eyebrow">03 / Événement</p><div class="lab-inspector-heading"><h2 id="inspect-title">Inspecteur</h2><button id="open-indicator-glossary" class="secondary control" type="button" aria-haspopup="dialog">Glossaire</button></div><p id="point-meta" class="sub">Survolez le graphique. Cliquez pour fixer un point et ouvrir l’aide de ses indicateurs.</p><button id="clear-focus" class="secondary control" type="button" hidden>Libérer le curseur</button><dl id="point-fields" class="lab-kv"></dl>
         </section>
       </aside>
     </div>
     <footer>Neo Research Lab · Données historiques et diagnostic uniquement. Aucun ordre ni accès au compte.</footer>
+    <dialog id="indicator-glossary" class="lab-glossary" aria-labelledby="indicator-glossary-title">
+      <div class="lab-glossary-heading">
+        <h2 id="indicator-glossary-title">Glossaire des indicateurs</h2>
+        <button id="glossary-close" type="button" class="secondary control">Fermer</button>
+      </div>
+      <p class="sub">Définitions et exemples chiffrés. Les exemples sont illustratifs.</p>
+      <div id="indicator-glossary-list"></div>
+    </dialog>
   </main>
 </body>
 </html>

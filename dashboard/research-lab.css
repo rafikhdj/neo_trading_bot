@@ -4,3 +4,19 @@
 @media(max-width:560px){.lab-hero{align-items:flex-start;flex-direction:column}.lab-query,.lab-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}.lab-query button{width:100%}.lab-sidebar{display:block}.lab-panel-title{align-items:flex-start;flex-direction:column}.lab-viewbar{align-items:flex-start;flex-direction:column}.lab-chart-header .lab-legend{margin:0}}
 .lab-distribution select{height:31px;padding:4px 8px;font-size:12px}.lab-distribution-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:9px 0}.lab-distribution-stats>div{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:7px 8px;display:grid;gap:4px}.lab-distribution-stats strong{font:12px ui-monospace,monospace}.lab-distribution-stats .sub{font-size:10px}#distribution-chart{display:block;width:100%;height:auto;background:#10171d;border-radius:6px}#distribution-status{margin:8px 0 0}
 .lab-day{margin-top:11px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px}.lab-day select{font-size:11px;padding:4px 5px;height:29px}.lab-day button{font-size:11px;padding:4px 8px;height:29px}.lab-day label{font-size:10px;gap:4px}.lab-day p{grid-column:1/-1;margin:0;font-size:10px}.lab-distribution .actions{justify-content:flex-end;flex-wrap:wrap}
+.lab-inspector-heading,.lab-glossary-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lab-inspector-heading h2,.lab-glossary-heading h2{margin:0}
+.lab-metric-help{position:relative;display:inline-flex;align-items:center;vertical-align:middle}
+.lab-metric-help-button{width:17px;height:17px;display:inline-grid;place-items:center;padding:0;border:1px solid #536775;border-radius:50%;background:#172029;color:#c5d2db;font:700 10px/1 system-ui}
+.lab-metric-help-button:hover,.lab-metric-help-button:focus-visible{color:var(--lime);border-color:var(--lime)}
+.lab-metric-help .lab-indicator-tip{visibility:hidden;position:absolute;left:0;top:calc(100% + 3px);z-index:5;width:min(220px,70vw);background:#101820;border:1px solid #567283;border-radius:7px;padding:8px 10px;color:#e3edf2;font:12px/1.35 system-ui;box-shadow:0 6px 24px #0008;pointer-events:none}
+.lab-legend .lab-metric-help .lab-indicator-tip{left:auto;right:0}
+.lab-metric-help:hover .lab-indicator-tip,.lab-metric-help:focus-within .lab-indicator-tip{visibility:visible}
+.lab-glossary{box-sizing:border-box;width:min(650px,calc(100% - 24px));max-height:85dvh;margin:auto;padding:17px 20px;overflow:auto;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:11px}
+.lab-glossary::backdrop{background:#050a11bc}
+.lab-glossary-heading{position:sticky;top:-17px;background:var(--bg);padding:10px 0;z-index:1}
+.lab-glossary-entry{margin:6px 0;padding:9px 11px;background:var(--surface,#151c23);border:1px solid var(--line);border-radius:7px}
+.lab-glossary-entry summary{cursor:pointer;font-weight:650}
+.lab-glossary-entry[open] summary{color:var(--lime)}
+.lab-glossary-entry p{margin:9px 0 0;font-size:13px;line-height:1.55}
+@media(max-width:560px){.lab-legend .lab-metric-help .lab-indicator-tip{left:0;right:auto}}
