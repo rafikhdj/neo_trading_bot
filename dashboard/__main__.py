@@ -10,6 +10,7 @@ from urllib.parse import urlsplit, parse_qs
 from uuid import uuid4
 
 from strategies import get_strategies
+from dashboard.research_lab_http import ResearchLabHTTP
 from dashboard.strategy_notes import strategy_definition
 from trading.backtesting import research_config, execute
 from trading.data import CATALOG, catalog, get_instrument
@@ -30,9 +31,10 @@ DEFAULT_CONFIG = {
 
 
 class BacktestApp:
-    def __init__(self, path=RUNTIME, catalog_path=CATALOG):
+    def __init__(self, path=RUNTIME, catalog_path=CATALOG, research_data=None):
         self.path, self.catalog_path = Path(path), Path(catalog_path)
         self.sessions = Sessions(self.path / "sessions")
+        self.research_lab = ResearchLabHTTP(research_data)
         self.lock = Lock()
         self.running = False
         self.rows = {}
@@ -275,6 +277,8 @@ def handler_for(app):
 
         def do_GET(self):
             parsed = urlsplit(self.path)
+            if app.research_lab.serve(self, parsed):
+                return
             routes = {
                 "/api/results": app.snapshot,
                 "/api/markets": app.markets,
@@ -366,6 +370,7 @@ def handler_for(app):
             pages = {
                 "/": "index.html",
                 "/backtests": "backtests.html",
+                "/research-lab": "research-lab.html",
                 "/paper": "paper.html",
                 "/live": "live.html",
                 "/strategy": "strategy.html",

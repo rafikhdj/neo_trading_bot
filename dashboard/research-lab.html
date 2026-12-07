@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Neo · Research Lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/research-lab.css">
+  <script src="/research-lab.js" defer></script>
+</head>
+<body>
+  <header><div class="logo">neo<span>·</span></div><span class="tag">Research Lab</span><span class="lab-readonly right"><i></i> Lecture seule · Historique</span></header>
+  <main class="lab-main">
+    <nav aria-label="Espaces"><a href="/">Strategy Lab</a><a href="/research-lab" aria-current="page">Research Lab</a><a href="/backtests">Backtesting</a><a href="/paper">Paper Trading</a><a href="/live">Live Trading</a></nav>
+    <div class="lab-hero">
+      <div><p class="eyebrow">Laboratoire quantitatif</p><h1>Observatoire marché</h1><p>Explorer les événements et les signaux tels qu’ils ont été enregistrés, sans fabriquer de données.</p></div>
+      <button id="refresh-inventory" type="button" class="secondary">Actualiser les sources</button>
+    </div>
+    <form class="panel lab-query" id="query" aria-label="Sélection du marché">
+      <label>Source<select id="source" disabled></select></label>
+      <label>Marché<select id="pair" disabled></select></label>
+      <label>Début · UTC<input id="start" type="datetime-local" step="1" required></label>
+      <label>Fin · UTC<input id="end" type="datetime-local" step="1" required></label>
+      <label>Limite<select id="limit"><option value="250">250 événements</option><option value="1000" selected>1 000 événements</option><option value="5000">5 000 événements</option></select></label>
+      <button id="load" type="submit" disabled>Charger</button>
+    </form>
+    <div id="lab-status" role="status" class="lab-status" aria-live="polite"></div>
+    <div class="lab-workspace">
+      <div class="lab-stage">
+        <section class="panel lab-explorer" aria-labelledby="market-title">
+          <div class="lab-panel-title">
+            <div><p class="eyebrow">01 / Explorer</p><h2 id="market-title">Événements de marché</h2></div>
+            <div class="filters lab-axis" role="group" aria-label="Axe partagé"><button type="button" aria-pressed="true" data-axis="time">Temps UTC</button><button type="button" aria-pressed="false" data-axis="event">Événements</button></div>
+          </div>
+          <div id="lab-empty" class="lab-empty">Sélectionnez une source, un marché et une plage UTC.</div>
+          <div id="chart-stack" hidden>
+            <div class="lab-viewbar"><span id="view-range"></span><div class="actions"><button type="button" class="secondary control" id="zoom-in" aria-label="Zoom avant">+</button><button type="button" class="secondary control" id="zoom-out" aria-label="Zoom arrière">−</button><button type="button" class="secondary control" id="reset-view">Réinitialiser</button></div></div>
+            <article class="lab-chart" id="price-chart"><div class="lab-chart-header"><h3>Prix et cotations</h3><div class="lab-legend"></div></div><p class="lab-series-empty" hidden></p><canvas tabindex="0" aria-label="Prix, graphique interactif : flèches pour naviguer, plus ou moins pour zoomer"></canvas></article>
+            <article class="lab-chart" id="volume-chart"><div class="lab-chart-header"><h3>Volumes exécutés</h3><div class="lab-legend"></div></div><p class="lab-series-empty" hidden></p><canvas tabindex="0" aria-label="Volumes exécutés, graphique interactif"></canvas></article>
+            <article class="lab-chart" id="metric-chart"><div class="lab-chart-header"><h3>Signal brut</h3><label class="sr-only" for="metric">Signal brut affiché</label><select id="metric"></select><div class="lab-legend"></div></div><p class="lab-series-empty" hidden></p><canvas tabindex="0" aria-label="Signal brut, graphique interactif"></canvas></article>
+            <p class="lab-hint">Glissez sur un graphique pour zoomer les trois vues, cliquez pour fixer un événement. Échap libère le curseur. Les pointillés guident la lecture entre points non adjacents du même segment ; les interruptions ne sont jamais reliées.</p>
+          </div>
+        </section>
+        <section class="panel lab-distribution" aria-labelledby="distribution-title">
+          <div class="lab-panel-title">
+            <div><p class="eyebrow">04 / Avant l’événement</p><h2 id="distribution-title">Distribution glissante</h2></div>
+            <div class="actions"><label class="sr-only" for="distribution-metric">Variable de la distribution</label><select id="distribution-metric"></select><label class="sr-only" for="distribution-window">Taille de la fenêtre native</label><select id="distribution-window"><option>20</option><option>50</option><option selected>100</option><option>250</option><option>500</option></select><button id="load-distribution" class="secondary control" type="button" disabled>Calculer</button></div>
+          </div>
+          <p id="distribution-status" class="sub" role="status">Fixez un événement sur le graphique et choisissez un signal brut. Les événements futurs sont exclus.</p>
+          <div id="distribution-content" hidden><div id="distribution-stats" class="lab-distribution-stats"></div><svg id="distribution-chart" viewBox="0 0 760 174" role="img" aria-label="Histogramme des observations antérieures sur le même segment"></svg></div>
+        </section>
+      </div>
+      <aside class="lab-sidebar">
+        <section class="panel lab-audit" aria-labelledby="audit-title">
+          <p class="eyebrow">02 / Audit</p><h2 id="audit-title">Couverture</h2>
+          <div id="inventory-summary" class="lab-inventory"></div>
+          <div id="day-coverage" class="lab-day" hidden>
+            <label>Couverture journalière · UTC<select id="coverage-day"></select></label>
+            <button id="audit-day" type="button" class="secondary control">Voir</button>
+            <p id="day-summary" class="sub" role="status">Inventaire des segments archivés.</p>
+          </div>
+          <div id="quality-summary" class="lab-quality" aria-live="polite"><p class="sub">Aucune plage chargée.</p></div>
+          <details id="quality-raw" hidden><summary>Détails de l’audit</summary><pre></pre></details>
+        </section>
+        <section class="panel lab-inspector" aria-labelledby="inspect-title">
+          <p class="eyebrow">03 / Événement</p><h2 id="inspect-title">Inspecteur</h2><p id="point-meta" class="sub">Survolez un graphique pour inspecter les valeurs brutes.</p><button id="clear-focus" class="secondary control" type="button" hidden>Libérer le curseur</button><dl id="point-fields" class="lab-kv"></dl>
+        </section>
+      </aside>
+    </div>
+    <footer>Neo Research Lab · Données historiques et diagnostic uniquement. Aucun ordre ni accès au compte.</footer>
+  </main>
+</body>
+</html>
