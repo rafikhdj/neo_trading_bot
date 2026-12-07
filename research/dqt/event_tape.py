@@ -164,9 +164,9 @@ def trade_tape(paths,pair,start,end,book):
                 counts['id_discontinuities']+=int(prior is not None)
                 segment+=1
             notion=float(ux[0]*ux[1])
-            out.append((t,segment,notion,-notion if maker else notion,(t-prior)/NS if consecutive else np.nan))
+            out.append((t,segment,notion,-notion if maker else notion,(t-prior)/NS if consecutive else np.nan,float(ux[0])))
             prior,last_id=t,tid
-    trades=pd.DataFrame(out,columns=['t','segment','volume_eur','signed_eur','intertrade_s'])
+    trades=pd.DataFrame(out,columns=['t','segment','volume_eur','signed_eur','intertrade_s','last_trade_price'])
     trades['mid'],trades['book_segment']=asof_book(book,trades.t,strict=True)
     trend=trades.groupby('segment',sort=False)
     signed=trend.signed_eur.transform(lambda x:x.rolling(TRADE_FLOW_N,min_periods=TRADE_FLOW_N).sum())
