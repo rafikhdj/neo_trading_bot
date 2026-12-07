@@ -1,0 +1,667 @@
+(() => {
+  'use strict';
+  const by = id => document.getElementById(id);
+  const el = (tag, text, cls) => {
+    const n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  };
+  const labels = {
+    trade_price: ['Transactions', '#f3bb7a', 'devise cotée'],
+    bid: ['Bid', '#72c98e', 'devise cotée'],
+    ask: ['Ask', '#fa928c', 'devise cotée'],
+    mid: ['Mid', '#b6dce9', 'devise cotée'],
+    volume: ['Volume exécuté', '#a7b9d1', 'unité de base'],
+    buy_volume: ['Achats agressifs', '#91dfaa', 'unité de base'],
+    sell_volume: ['Ventes agressives', '#f4a196', 'unité de base'],
+    cvd: ['CVD', '#b3d97f', 'unité de base'],
+    log_return: ['Log-rendement', '#8dd8b7', 'log'],
+    spread: ['Spread', '#efc887', 'pb'],
+    obi: ['OBI', '#9be6b3', 'ratio'],
+    tfi: ['TFI', '#7ac9f5', 'ratio'],
+    depth: ['Profondeur', '#a2bee5', 'unité de base'],
+    microprice: ['Microprice', '#d2f879', 'devise cotée'],
+    volatility: ['Volatilité réalisée', '#edbf88', 'log'],
+    intensity: ['Intensité des transactions', '#b4d987', 'trades/s'],
+    duration: ['Durée inter-transactions', '#d4a9f5', 's'],
+  };
+  const number = new Intl.NumberFormat('fr-FR', {maximumSignificantDigits: 8});
+  const axisNum = new Intl.NumberFormat('fr-FR', {maximumSignificantDigits: 5, notation: 'compact'});
+  const utc = new Intl.DateTimeFormat('fr-FR', {timeZone: 'UTC', day:'2-digit', month:'2-digit',
+    year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', fractionalSecondDigits:3,
+    hourCycle:'h23'});
+  const miniUtc = new Intl.DateTimeFormat('fr-FR', {timeZone:'UTC',hour:'2-digit',minute:'2-digit',
+    second:'2-digit',fractionalSecondDigits:3,hourCycle:'h23'});
+  const statusLabels = {ok:'Disponible',ready:'Disponible', available:'Disponible', partial:'Partiel',
+    empty:'Sans données', no_data:'Sans données', not_scanned:'Non analysé', unavailable:'Indisponible', missing:'Absent', not_configured:'Non configuré',
+    unconfigured:'Non configuré',invalid:'Invalide',notice:'À vérifier', not_checked:'Non vérifié',
+    unverified:'Non vérifié', verified:'Vérifié', unsupported:'Non fourni', stale:'Périmé', error:'Erreur',
+    verified_in_window:'Vérifié sur la plage', partially_verified:'Vérifié en partie', anomaly:'Anomalie détectée',
+    recorder_only:'Validé par le collecteur seul', not_available:'Non disponible', archive_manifest:'Inventaire seul'};
+  const statusText = x => statusLabels[x] || String(x ?? 'Non renseigné');
+  const epoch = x => {
+    if (x == null || x === '') return NaN;
+    if (typeof x === 'number') return Math.abs(x) < 1e15 ? x : NaN;
+    if (/^-?\d+(?:\.\d+)?$/.test(String(x))) return epoch(Number(x));
+    return Date.parse(x);
+  };
+  const timeStr = x => Number.isFinite(epoch(x)) ? utc.format(new Date(epoch(x))) + ' UTC' : '—';
+  const finite = x => x !== null && x !== '' && x !== undefined && Number.isFinite(Number(x));
+  const display = x => finite(x) ? number.format(Number(x)) : '—';
+  const state = {sources:[], points:[], fields:new Set(), axis:'time', lo:0, hi:0, hover:null,
+    pinned:false, drag:null, controller:null, request:0, inventoryRequest:0, native:true, frame:0,
+    rangePair:'', selection:null, quality:{}, distributionRequest:0, distributionController:null, distributionKey:''};
+  const placeholders = {
+    price:'Aucun prix ou événement de cotation dans cette plage.',
+    volume:'Aucun volume exécuté associé à cet extrait.',
+    metric:'Aucun signal brut disponible dans cet extrait.',
+  };
+  const cards = ['price','volume','metric'].map(kind => ({
+    id:kind, wrap:by(kind+'-chart'), canvas:by(kind+'-chart').querySelector('canvas'),
+    legend:by(kind+'-chart').querySelector('.lab-legend'),
+    empty:by(kind+'-chart').querySelector('.lab-series-empty'), cols:[], plot:null,
+  }));
+  function notice(msg, level='info') {
+    by('lab-status').textContent = msg;
+    by('lab-status').dataset.state = level;
+  }
+  async function get(url, signal) {
+    const response = await fetch(url, {signal,headers:{Accept:'application/json'},cache:'no-store'});
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json) {
+      const provided = typeof json?.error === 'string' ? json.error : json?.detail;
+      throw new Error(typeof provided === 'string' ? provided : 'HTTP '+response.status);
+    }
+    return json;
+  }
+  const sources = () => state.sources.find(s => s.id === by('source').value);
+  const pairName = x => typeof x === 'string' ? x : x?.pair || x?.id || x?.symbol;
+  const sourcePairs = s => Array.isArray(s?.pairs) ? s.pairs.map(pairName).filter(Boolean) : [];
+  function sourceDays(s, pair) {
+    const candidate = !Array.isArray(s?.days) && s?.days ? s.days[pair] : s?.days;
+    return Array.isArray(candidate) ? candidate.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort() : [];
+  }
+  function defaultRange() {
+    const s = sources();
+    if (!s) return;
+    const pair = by('pair').value;
+    const sourceStart = epoch(s.start);
+    const sourceEnd = epoch(s.end);
+    const day = sourceDays(s,pair).at(-1);
+    const midnight = day ? Date.parse(day+'T00:00:00Z') : NaN;
+    // Prefer a small recent actual interval over an arbitrary query for "now".
+    let start = Number.isFinite(sourceEnd) ? Math.max(sourceEnd-600000,
+      Number.isFinite(sourceStart) ? sourceStart : -Infinity,
+      Number.isFinite(midnight) ? midnight : -Infinity) : midnight;
+    let end = Number.isFinite(sourceEnd) && sourceEnd > start ? sourceEnd :
+      Number.isFinite(start) ? start+900000 : NaN;
+    // datetime-local controls show UTC wall time, independent of OS timezone.
+    if (Number.isFinite(start)) {
+      start = Math.floor(start/1000)*1000;
+      end = Math.max(start+1000, Math.ceil(end/1000)*1000);
+      by('start').value = new Date(start).toISOString().slice(0,19);
+      by('end').value = new Date(end).toISOString().slice(0,19);
+    } else {
+      by('start').value = ''; by('end').value = '';
+    }
+  }
+  function queryStart() {
+    const a=Date.parse(by('start').value+'Z'), b=Date.parse(by('end').value+'Z');
+    if (!Number.isFinite(a) || !Number.isFinite(b)) throw new Error('Choisissez deux dates UTC valides.');
+    if (a>=b) throw new Error('La fin doit être strictement après le début.');
+    return {start:new Date(a).toISOString(),end:new Date(b).toISOString()};
+  }
+  function option(value,text) {
+    const o=el('option',text);
+    o.value=value;
+    return o;
+  }
+  function selectPairs(keep=null, setRange=true) {
+    const s=sources(), pairs=sourcePairs(s);
+    by('pair').replaceChildren(...pairs.map(p=>option(p,p)));
+    if (keep && pairs.includes(keep)) by('pair').value=keep;
+    by('pair').disabled=!pairs.length;
+    by('load').disabled=!pairs.length;
+    if (setRange) defaultRange();
+    refreshDays();
+  }
+  let dayRequest=0;
+  function refreshDays(){
+    const days=sourceDays(sources(),by('pair').value).reverse(), select=by('coverage-day');
+    dayRequest++;
+    select.replaceChildren(...days.map(d=>option(d,d)));
+    by('day-coverage').hidden=!days.length;
+    by('audit-day').disabled=!days.length;
+    by('day-summary').textContent='Inventaire des segments archivés.';
+  }
+  async function dayAudit(){
+    const day=by('coverage-day').value, pair=by('pair').value, source=by('source').value;
+    if(!day||!pair||!source) return;
+    const id=++dayRequest;
+    by('audit-day').disabled=true;
+    by('day-summary').textContent='Lecture de l’inventaire journalier…';
+    try{
+      const data=await get('/api/research-lab/quality?'+new URLSearchParams({day,pair,source}));
+      if(id!==dayRequest) return;
+      const q=data.quality||data;
+      by('day-summary').textContent=finite(q.sealed_slots)&&finite(q.expected_slots)?
+        display(q.sealed_slots)+' sur '+display(q.expected_slots)+' créneaux scellés · '+
+        display(q.partial_chunks??0)+' fragment(s) partiel(s). Les événements ne sont pas audités sur ce résumé.'
+        : 'État de la journée : '+statusText(q.status)+'.';
+    }catch(e){if(id===dayRequest)by('day-summary').textContent='Inventaire indisponible : '+e.message;}
+    finally{if(id===dayRequest)by('audit-day').disabled=false;}
+  }
+  function renderInventory() {
+    const box=by('inventory-summary');
+    box.replaceChildren();
+    for (const s of state.sources) {
+      const row=el('div',undefined,'lab-source'), title=el('div');
+      title.append(el('strong',s.label||s.id));
+      const count=sourcePairs(s).length;
+      const days=Array.isArray(s.days) ? s.days.length : null;
+      const detail=el('div',(count ? count+' marché'+(count===1?'':'s') : 'Aucun marché')
+        +(days ? ' · '+days+' jour'+(days===1?'':'s') : ''),'sub');
+      title.append(detail);
+      row.append(title,el('span',statusText(s.status),'badge'));
+      box.append(row);
+    }
+    if (!state.sources.length) box.append(el('p','Aucune source annoncée.','sub'));
+  }
+  async function inventory(initial=false) {
+    const token=++state.inventoryRequest;
+    by('refresh-inventory').disabled=true;
+    if(initial) notice('Recherche des sources…');
+    try {
+      const json=await get('/api/research-lab/inventory');
+      if(token!==state.inventoryRequest) return;
+      if(json.preview===true){
+        document.querySelectorAll('nav[aria-label="Espaces"] a:not([aria-current])').forEach(x=>x.hidden=true);
+        const tag=document.querySelector('.lab-readonly');
+        tag.replaceChildren(el('i'), document.createTextNode('Aperçu local · capture Kraken'));
+      }
+      const previous=by('source').value, pair=by('pair').value;
+      state.sources=Array.isArray(json.sources) ? json.sources.filter(s=>typeof s.id==='string') : [];
+      by('source').replaceChildren(...state.sources.map(s=>option(s.id,s.label||s.id)));
+      const chosen=state.sources.find(s=>s.id===previous && sourcePairs(s).length)
+        || state.sources.find(s=>['available','ok','ready','partial'].includes(s.status)&&sourcePairs(s).length)
+        || state.sources.find(s=>sourcePairs(s).length) || state.sources[0];
+      if(chosen) by('source').value=chosen.id;
+      by('source').disabled=!state.sources.length;
+      selectPairs(pair, initial || previous!==chosen?.id || !by('start').value);
+      renderInventory();
+      if (!state.sources.some(s=>sourcePairs(s).length && !['unavailable','missing','no_data','unconfigured','not_configured'].includes(s.status))) notice('Aucune donnée exploitable n’est disponible. Vérifiez la couverture des sources.','warning');
+      else if(initial && by('start').value && by('end').value) await load();
+      else notice('');
+    } catch (e) {
+      if(token===state.inventoryRequest) notice('Inventaire inaccessible : '+e.message,'error');
+    } finally { if(token===state.inventoryRequest) by('refresh-inventory').disabled=false; }
+  }
+  function addKV(dl,k,val,cl=''){
+    if(val===undefined || val===null || val==='') return;
+    dl.append(el('dt',k),el('dd',String(val),cl));
+  }
+  function renderQuality(q) {
+    const box=by('quality-summary'); box.replaceChildren();
+    const raw=by('quality-raw');
+    if (!q || !Object.keys(q).length) {
+      box.append(el('p','Aucun audit disponible pour cette plage.','sub')); raw.hidden=true; return;
+    }
+    const dl=el('dl',undefined,'lab-kv'); box.append(dl);
+    if ('status' in q) addKV(dl,'État de la plage',statusText(q.status));
+    const native=q.events_native ?? q.native_events ?? q.scanned_events;
+    const returned=q.points_returned ?? q.returned ?? q.points;
+    const bytes=q.bytes_scanned ?? q.bytes_read ?? q.scanned_bytes;
+    const chk=q.checksum;
+    if(finite(native)) addKV(dl,'Événements natifs',display(native));
+    if(finite(returned)) addKV(dl,'Points affichés',display(returned));
+    if(finite(bytes)) addKV(dl,'Octets parcourus',display(bytes));
+    if(typeof chk==='string') addKV(dl,'Checksum',statusText(chk));
+    else if(chk && typeof chk==='object') addKV(dl,'Checksum',statusText(chk.status));
+    const counts=q.counts ?? q.event_counts;
+    if(counts && typeof counts==='object'){
+      const types={trade:'Transactions',trades:'Transactions',book:'Carnet',updates:'Mises à jour',
+        snapshot:'Snapshots',quote:'Cotations',quotes:'Cotations',chunks_scanned:'Fragments lus',raw_rows_scanned:'Lignes brutes lues',
+        segment_breaks:'Ruptures de segment',raw_book_checksums_verified:'États L2 contrôlés',raw_book_checksums_failed:'Échecs du checksum L2',
+        raw_verified_quotes:'Cotations recoupées',sync_markers:'Resynchronisations',
+        raw_verified_trades:'Transactions recoupées',connection_interruptions:'Coupures réseau',
+        corrupted_chunks:'Fragments corrompus',recording_silences:'Silences du flux',normalized_quote_mismatches:'Cotations incohérentes',
+        observed_trade_id_discontinuities:'Sauts d’identifiants'};
+      Object.entries(counts).filter(([k,v])=>finite(v)).slice(0,10)
+        .forEach(([k,v])=>addKV(dl,types[k]||k,display(v)));
+    }
+    const gaps=Array.isArray(q.gaps) ? q.gaps : Array.isArray(q.interruptions) ? q.interruptions : [];
+    if(gaps.length || finite(q.gap_count)) addKV(dl,'Lacunes et bornes',display(q.gap_count??gaps.length),gaps.length?'lab-flag':'');
+    if(gaps.length) {
+      const first=gaps[0];
+      const reasons={no_recorded_events_at_start:'aucun événement enregistré au début',
+        no_recorded_events_at_end:'aucun événement enregistré à la fin', analysis_limit_reached:'limite d’analyse atteinte',
+        corrupted_sealed_chunk:'fragment scellé illisible',missing_archive_slot:'fragment absent',
+        partial_archive_slot:'fragment non scellé',wall_clock_regression:'horloge de réception inversée',
+        connection_interruption:'coupure réseau',recording_silence:'silence du flux'};
+      const reason=reasons[first.reason]||first.reason?.replaceAll('_',' ');
+      box.append(el('p','Premier repère : '+timeStr(first.start ?? first.t)+(reason ? ' · '+reason : ''),'lab-flag'));
+    }
+    if(q.truncated === true || q.downsampled === true || q.limited === true || q.chart_sampled === true)
+      box.append(el('p','Extrait limité : tous les événements natifs ne sont pas représentés.','lab-flag'));
+    raw.hidden=false;
+    raw.querySelector('pre').textContent=JSON.stringify(q,null,2).slice(0,32000);
+  }
+  function setPoints(ps,meta,pair) {
+    // Preserve native order, using stable reception tie order from the server.
+    state.points=(Array.isArray(ps)?ps:[]).filter(p=>p && Number.isFinite(epoch(p.t)))
+      .map((p,j)=>({...p,t:epoch(p.t), _order:j}))
+      .sort((a,b)=>a.t-b.t || a._order-b._order);
+    state.native=state.points.length > 0 && state.points.every((p,j,rows)=>finite(p.i)
+      && Number.isSafeInteger(Number(p.i)) && (!j || Number(p.i)>Number(rows[j-1].i)));
+    state.fields=new Set(Object.keys(labels).filter(k=>state.points.some(p=>finite(p[k]))));
+    state.lo=0; state.hi=Math.max(0,state.points.length-1); state.hover=null; state.pinned=false; state.drag=null;
+    state.quality=meta||{};
+    state.rangePair=pair;
+    state.breaks=(Array.isArray(meta?.gaps)?meta.gaps:[]).map(g=>[epoch(g.start),epoch(g.end)])
+      .filter(([a,b])=>Number.isFinite(a)&&Number.isFinite(b)&&b>=a).sort((a,b)=>a[0]-b[0]);
+    clearDistribution();
+    by('lab-empty').hidden=state.points.length>0;
+    by('chart-stack').hidden=!state.points.length;
+    by('lab-empty').textContent='Aucun événement exploitable pour cette sélection.';
+    const metric=by('metric');
+    const chosen=metric.value;
+    const keys=['spread','obi','tfi','log_return','depth','microprice','cvd','volatility','intensity','duration'];
+    metric.replaceChildren(...keys.filter(k=>state.fields.has(k)).map(k=>option(k,fieldLabel(k))));
+    if(state.fields.has(chosen)) metric.value=chosen;
+    metric.disabled=!metric.options.length;
+    const dm=by('distribution-metric'), previous=dm.value;
+    const present=Object.keys(labels).filter(k=>state.fields.has(k));
+    dm.replaceChildren(...present.map(k=>option(k,fieldLabel(k))));
+    dm.value=present.includes(previous)?previous:metric.value||present[0]||'';
+    dm.disabled=!present.length;
+    legend();
+    sync();
+  }
+  async function load() {
+    const source=by('source').value, pair=by('pair').value;
+    if(!source || !pair) return;
+    let range;
+    try{range=queryStart();}catch(e){notice(e.message,'error');return;}
+    state.controller?.abort();
+    const controller=new AbortController(), token=++state.request;
+    state.controller=controller;
+    const query=new URLSearchParams({source,pair,...range,limit:by('limit').value});
+    const route='/api/research-lab/';
+    notice('Chargement des événements et vérification de la couverture…');
+    by('load').disabled=true;
+    // Audit may involve its own scan. Use the explore audit immediately, then
+    // supplement it only if the server did not include anything.
+    try{
+      const data=await get(route+'explore?'+query,controller.signal);
+      if(token!==state.request) return;
+      const meta={...(data.quality || {})};
+      if(data.units) meta.units=data.units;
+      if(data.metric_windows) meta.metric_windows=data.metric_windows;
+      state.selection={source,pair,...range};
+      setPoints(data.points,meta,pair);
+      renderQuality(meta);
+      const n=state.points.length;
+      const sampled=data.truncated || data.sampled || meta.truncated || meta.downsampled || meta.limited || meta.chart_sampled ||
+        (finite(meta.events_native) && Number(meta.events_native)>n);
+      notice(n ? display(n)+' point'+(n===1?'':'s')+' chargé'+(n===1?'':'s')+
+        (sampled ? ' · résultat borné, resserrez la plage pour voir les événements fins.' : '.')
+        : 'Aucun événement dans cette plage. Essayez une date couverte.',sampled || !n?'warning':'info');
+      if(!Object.keys(data.quality||{}).length) {
+        try {
+          const qa=await get(route+'quality?'+query,controller.signal);
+          if(token===state.request) renderQuality(qa.quality||qa);
+        } catch(e) {
+          if(e.name!=='AbortError' && token===state.request) renderQuality({status:'error',detail:e.message});
+        }
+      }
+    } catch(e) {
+      if(e.name==='AbortError' || token!==state.request) return;
+      state.selection=null;
+      setPoints([],{},pair);
+      by('lab-empty').textContent='Impossible de charger cette plage.';
+      renderQuality({status:'error',detail:e.message});
+      notice('Chargement impossible : '+e.message,'error');
+    } finally {
+      if(token===state.request) by('load').disabled=!by('pair').value;
+    }
+  }
+  function charts() {
+    const price=['mid','bid','ask','trade_price'].filter(k=>state.fields.has(k));
+    // When split volume is present, avoid drawing its total on top of it.
+    const split=['buy_volume','sell_volume'].filter(k=>state.fields.has(k));
+    const volume=split.length?split:['volume'].filter(k=>state.fields.has(k));
+    const metric=by('metric').value;
+    return [price,volume,state.fields.has(metric)?[metric]:[]];
+  }
+  function fieldLabel(k) {
+    const attr={tfi:'tfi_seconds',intensity:'intensity_seconds',volatility:'volatility_seconds'}[k];
+    const lookback=state.quality?.metric_windows?.[attr];
+    return labels[k][0]+(finite(lookback) ? ' ('+display(lookback)+' s)' : '');
+  }
+  function unit(k) {
+    const custom=state.quality?.units?.[k];
+    const u=labels[k][2];
+    if(u==='devise cotée') return state.rangePair.split('/')[1]||u;
+    if(u==='unité de base') return state.rangePair.split('/')[0]||u;
+    const canonical={decimal_log:'log',basis_points:'pb',fraction:'ratio',decimal_realized_30s:'log',trades_per_second_300s:'trades/s',trades_per_second:'trades/s',seconds:'s'};
+    return typeof custom==='string' ? canonical[custom] || custom : u;
+  }
+  function legend() {
+    charts().forEach((list,j)=>{
+      const c=cards[j]; c.cols=list;
+      c.legend.replaceChildren(...list.map(k=>{
+        const node=el('span'); const sw=el('i'); sw.style.backgroundColor=labels[k][1];
+        node.append(sw,document.createTextNode(fieldLabel(k)+' · '+unit(k)));
+        return node;
+      }));
+      c.canvas.hidden=!list.length; c.empty.hidden=!!list.length;
+      c.empty.textContent=placeholders[c.id];
+    });
+  }
+  const coord=(p,j)=>state.axis==='time' ? p.t : state.native ? Number(p.i) : j+1;
+  function xMap(v,w) {
+    if(!state.points.length) return w/2;
+    const a=coord(state.points[state.lo],state.lo),b=coord(state.points[state.hi],state.hi);
+    return a===b ? w/2 : w*(v-a)/(b-a);
+  }
+  function nearest(f) {
+    const ps=state.points; if (!ps.length) return null;
+    const a=coord(ps[state.lo],state.lo), b=coord(ps[state.hi],state.hi);
+    const target=a+Math.max(0,Math.min(1,f))*(b-a);
+    let lo=state.lo,hi=state.hi;
+    while(lo<hi){const m=(lo+hi)>>1;if(coord(ps[m],m)<target)lo=m+1;else hi=m;}
+    if(lo>state.lo && Math.abs(coord(ps[lo-1],lo-1)-target)<=Math.abs(coord(ps[lo],lo)-target))--lo;
+    return lo;
+  }
+  function isBreak(a,b) {
+    if(!a || !b) return true;
+    if(a.segment !== b.segment && (a.segment!==undefined || b.segment!==undefined)) return true;
+    return (a.segment==null || b.segment==null ||
+      state.breaks.some(([start,end])=>a.t<end && b.t>=start));
+  }
+  function draw(card) {
+    const canvas=card.canvas, rect=canvas.getBoundingClientRect();
+    if(canvas.hidden || rect.width<1 || rect.height<1) return;
+    const dpr=Math.min(window.devicePixelRatio || 1,2), w=rect.width, h=rect.height;
+    const dx=Math.round(w*dpr),dy=Math.round(h*dpr);
+    if(canvas.width!==dx || canvas.height!==dy){canvas.width=dx;canvas.height=dy;}
+    const cx=canvas.getContext('2d'); if(!cx) return;
+    cx.setTransform(dpr,0,0,dpr,0,0);
+    cx.clearRect(0,0,w,h);
+    const left=64, right=15, top=8, bottom=25, gW=Math.max(1,w-left-right),gH=Math.max(1,h-top-bottom);
+    card.plot={left,width:gW};
+    const array=state.points, visible=array.slice(state.lo,state.hi+1);
+    let min=Infinity,max=-Infinity;
+    for(const p of visible) for(const key of card.cols) if(finite(p[key])) {
+      const v=Number(p[key]); if(v<min)min=v;if(v>max)max=v;
+    }
+    cx.font='10px ui-monospace, monospace';
+    cx.fillStyle='#a6b2bc';cx.strokeStyle='#27343f';
+    if(!Number.isFinite(min) || !Number.isFinite(max)){
+      cx.fillText('Aucune observation dans ce zoom',left+8,top+22);return;
+    }
+    if(card.id==='volume') min=Math.min(0,min);
+    if(max===min) {const eps= Math.max(Math.abs(min)*1e-5,1e-8); min-=eps; max+=eps;}
+    const pad=(max-min)*.09; if(card.id!=='volume') min-=pad;max+=pad;
+    const tx=(p,j)=>left+xMap(coord(p,j),gW);
+    const ty=v=>top+gH*(max-v)/(max-min);
+    cx.lineWidth=1;
+    cx.textAlign='right';
+    const decimals=Math.min(9,Math.max(0,Math.ceil(-Math.log10((max-min)/3))+1));
+    const yNumber=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:decimals});
+    for(let i=0;i<4;i++){
+      const y=top+gH*i/3, v=max+(min-max)*i/3;
+      cx.beginPath();cx.moveTo(left,y);cx.lineTo(w-right,y);cx.stroke();
+      cx.fillText(yNumber.format(v),left-6,y+3);
+    }
+    // Segment boundaries are explicit. Do not invent lines through sampled rows.
+    cx.save();
+    cx.beginPath();cx.rect(left,top-3,gW,gH+6);cx.clip();
+    for(const key of card.cols){
+      let prev=null, prevX=0, prevY=0;
+      cx.strokeStyle=labels[key][1];cx.fillStyle=labels[key][1];cx.lineWidth=key==='mid'?1.5:1.15;
+      const isTrade=key==='trade_price', isVolume=card.id==='volume';
+      const sparse = [];
+      cx.beginPath();
+      visible.forEach((p,j)=>{
+        if(!finite(p[key])) return;
+        const x=tx(p,state.lo+j),y=ty(Number(p[key]));
+        if(isVolume){
+          cx.globalAlpha=.72;
+          const bump=key==='sell_volume'?.8:key==='buy_volume'?-.8:0;
+          cx.fillRect(x+bump,Math.min(y,ty(0)),1.5,Math.abs(y-ty(0)));
+        }else if(isTrade || !prev || isBreak(prev,p)){
+          cx.moveTo(x-1,y);cx.lineTo(x+1.5,y);
+        }else if(state.native && Number(p.i) > Number(prev.i)+1){
+          sparse.push([prevX,prevY,x,y]);
+          cx.moveTo(x-.7,y);cx.lineTo(x+1.5,y);
+        }else{cx.moveTo(prevX,prevY);cx.lineTo(x,y);}
+        prev=p;prevX=x;prevY=y;
+      });
+      if(!isVolume)cx.stroke();cx.globalAlpha=1;
+      if(sparse.length){
+        cx.globalAlpha=.6;cx.setLineDash([2,3]);cx.beginPath();
+        for(const [a,b,x,y] of sparse){cx.moveTo(a,b);cx.lineTo(x,y);}
+        cx.stroke();cx.setLineDash([]);cx.globalAlpha=1;
+      }
+    }
+    if(state.drag && state.drag.a!==state.drag.b){
+      const x1=tx(array[state.drag.a],state.drag.a),x2=tx(array[state.drag.b],state.drag.b);
+      cx.fillStyle='#b9e58333';cx.fillRect(Math.min(x1,x2),top,Math.abs(x1-x2),gH);
+    }
+    const focus=state.hover;
+    if(focus!==null && focus>=state.lo && focus<=state.hi){
+      const p=array[focus],x=tx(p,focus);
+      cx.setLineDash([4,3]);cx.strokeStyle='#bad38b';cx.beginPath();cx.moveTo(x,top);cx.lineTo(x,top+gH);cx.stroke();cx.setLineDash([]);
+      for(const key of card.cols) if(finite(p[key])){
+        cx.fillStyle=labels[key][1];cx.beginPath();cx.arc(x,ty(Number(p[key])),3,0,Math.PI*2);cx.fill();
+      }
+    }
+    cx.restore();
+    cx.fillStyle='#a6b2bc';cx.textAlign='center';
+    const a=coord(array[state.lo],state.lo), b=coord(array[state.hi],state.hi);
+    if(a===b){
+      cx.fillText(state.axis==='time'?miniUtc.format(new Date(a)):'#'+axisNum.format(a),left+gW/2,h-7);
+    }else{
+      const ticks=gW<330?3:5;
+      for(let j=0;j<ticks;j++){
+        const f=j/(ticks-1), v=a+(b-a)*f;
+        cx.textAlign=j===0?'left':j===ticks-1?'right':'center';
+        cx.fillText(state.axis==='time'?miniUtc.format(new Date(v)):'#'+number.format(Math.round(v)),left+gW*f,h-7);
+      }
+    }
+  }
+  function sync() {
+    const ps=state.points;
+    if(ps.length){
+      const a=ps[state.lo],b=ps[state.hi];
+      const suffix=state.axis==='event'&&!state.native?' · ordre reçu (ordinal absent)':'';
+      by('view-range').textContent=state.rangePair+' · '+display(state.hi-state.lo+1)+' points · '+timeStr(a.t)+' → '+timeStr(b.t)+suffix;
+    }else by('view-range').textContent='';
+    by('zoom-out').disabled=!ps.length || (state.lo===0&&state.hi===ps.length-1);
+    by('reset-view').disabled=by('zoom-out').disabled;
+    by('zoom-in').disabled=state.hi-state.lo<2;
+    const p=ps[state.hover];
+    by('point-meta').textContent=p
+      ? timeStr(p.t)+' · '+(state.native?'#'+display(p.i):'reçu #'+display(state.hover+1))+
+        (p.segment!==undefined && p.segment!==null ? ' · segment '+p.segment : '')+
+        (p.kind ? ' · '+({trade:'transaction',quote:'cotation'}[p.kind] || p.kind) : '')
+      : 'Survolez un graphique pour inspecter les valeurs brutes.';
+    by('clear-focus').hidden=!state.pinned;
+    const metric=by('distribution-metric').value;
+    const key=p && state.pinned && state.native && metric ? p.i+':'+metric+':'+by('distribution-window').value : '';
+    if (key!==state.distributionKey || (!key && state.distributionController)) {
+      clearDistribution();
+      if(key) by('distribution-status').textContent='Ancre #'+display(p.i)+' · Cliquez sur Calculer pour examiner les observations précédentes.';
+    }
+    const distributionUsable=!!(key&&state.selection);
+    by('load-distribution').disabled=!distributionUsable;
+    const dl=by('point-fields');dl.replaceChildren();
+    if(p){
+      for(const k of Object.keys(labels)){
+        if(finite(p[k])) addKV(dl,fieldLabel(k),display(p[k])+' '+unit(k));
+      }
+      if(!dl.children.length) addKV(dl,'Événement','Aucun champ affichable');
+    }
+    if(!state.frame) state.frame=requestAnimationFrame(()=>{
+      state.frame=0; cards.forEach(draw);
+    });
+  }
+  function clearDistribution(){
+    state.distributionController?.abort();
+    state.distributionController=null;
+    state.distributionKey='';
+    state.distributionRequest++;
+    by('distribution-content').hidden=true;
+    by('distribution-status').textContent='Fixez un événement sur le graphique et choisissez un signal brut. Les événements futurs sont exclus.';
+  }
+  const svgEl=(tag,attrs,text)=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [k,v] of Object.entries(attrs)) node.setAttribute(k,String(v));
+    if(text!==undefined) node.textContent=text;
+    return node;
+  };
+  function renderDistribution(json,metric,event){
+    const detail=by('distribution-stats'), svg=by('distribution-chart');
+    detail.replaceChildren(); svg.replaceChildren();
+    for(const [k,v] of [['Observations',json.count],['Moyenne',json.mean],['Écart-type',json.std],['Médiane',json.median],['Z-score',json.z_score],
+      ['Rang empirique (%)',json.percentile],['Quantile 5 %',json.quantiles?.p05],['Quantile 95 %',json.quantiles?.p95],['Minimum',json.min],['Maximum',json.max]]){
+      const box=el('div'); box.append(el('span',k,'sub'),el('strong',display(v))); detail.append(box);
+    }
+    const bins=Array.isArray(json.bins)?json.bins.filter(b=>finite(b.lo) && finite(b.hi) && finite(b.count)):[];
+    const maxCount=Math.max(1,...bins.map(b=>Number(b.count)));
+    const lo=bins.length?Math.min(...bins.map(b=>Number(b.lo))):0,hi=bins.length?Math.max(...bins.map(b=>Number(b.hi))):0;
+    const L=44, B=142, W=703, H=120;
+    const x=v=>hi===lo ? L+W/2 : L+W*(v-lo)/(hi-lo);
+    for(let i=0;i<4;i++){
+      const y=B-H*i/3;
+      svg.append(svgEl('line',{x1:L,x2:L+W,y1:y,y2:y,stroke:'#27343f'}));
+      svg.append(svgEl('text',{x:L-6,y:y+3,'text-anchor':'end',fill:'#a6b2bc','font-size':10}, axisNum.format(maxCount*i/3)));
+    }
+    for(const b of bins){
+      const width=hi===lo?Math.min(120,W):Math.max(1,x(Number(b.hi))-x(Number(b.lo))-1.5);
+      const h=H*Number(b.count)/maxCount;
+      svg.append(svgEl('rect',{x:hi===lo?x(lo)-width/2:x(Number(b.lo)),y:B-h,width,height:h,fill:'#a8d779',rx:1.6}));
+    }
+    const here=json.current_value;
+    if(finite(here) && bins.length){
+      const tx=x(Math.max(lo,Math.min(hi,Number(here))));
+      svg.append(svgEl('line',{x1:tx,x2:tx,y1:B-H,y2:B,stroke:'#f3bb7a','stroke-width':2,'stroke-dasharray':'4 3'}));
+    }
+    if(bins.length) for(let j=0;j<(hi===lo?1:5);j++){
+      const f=hi===lo?.5:j/4, value=lo+(hi-lo)*f;
+      svg.append(svgEl('text',{x:L+W*f,y:161,'text-anchor':j===0&&hi!==lo?'start':j===4?'end':'middle',fill:'#a6b2bc','font-size':10},axisNum.format(value)));
+    }
+    svg.toggleAttribute('hidden',!bins.length);
+    const observed=finite(here) ? ' · valeur à l’ancre '+display(here)+' '+unit(metric)+
+      (bins.length && (Number(here)<lo || Number(here)>hi) ? ' (hors distribution)' : '') : '';
+    by('distribution-status').textContent=fieldLabel(metric)+' · strictement avant #'+display(event)+
+      (json.segment!==undefined ? ' · segment '+json.segment : '')+
+      (json.native_stream ? ' · flux '+({trade:'transactions',quote:'cotations',all:'événements'}[json.native_stream] || json.native_stream) : '')+observed+
+      (!bins.length ? ' · aucune observation dans cette fenêtre.' : '.');
+    by('distribution-content').hidden=false;
+  }
+  async function distribution(){
+    const pt=state.points[state.hover], metric=by('distribution-metric').value, window=by('distribution-window').value;
+    if(!pt || !state.pinned || !state.native || !metric || !state.selection) return;
+    clearDistribution();
+    const controller=new AbortController(), id=++state.distributionRequest;
+    state.distributionController=controller;
+    state.distributionKey=pt.i+':'+metric+':'+window;
+    by('distribution-status').textContent='Calcul sur les événements précédents…';
+    const params=new URLSearchParams({...state.selection,metric,event:String(pt.i),window});
+    try{
+      const data=await get('/api/research-lab/distribution?'+params,controller.signal);
+      if(id!==state.distributionRequest) return;
+      if(data.past_only!==true || Number(data.anchor_i)!==Number(pt.i)) throw new Error('ancre causale non confirmée');
+      renderDistribution(data,metric,pt.i);
+    }catch(e){
+      if(id===state.distributionRequest && e.name!=='AbortError') by('distribution-status').textContent='Distribution indisponible : '+e.message;
+    }finally{
+      if(id===state.distributionRequest) state.distributionController=null;
+    }
+  }
+  function zoom(a,b) {
+    const end=state.points.length-1;
+    if(end<0) return;
+    state.lo=Math.min(end,Math.max(0,Math.floor(Math.min(a,b))));
+    state.hi=Math.min(end,Math.max(state.lo,Math.ceil(Math.max(a,b))));
+    if(state.hover!==null && (state.hover<state.lo || state.hover>state.hi)){
+      state.hover=null;state.pinned=false;
+    }
+    sync();
+  }
+  function scale(f) {
+    const span=state.hi-state.lo;
+    if(span<=0 && f<=1)return;
+    const pivot=state.hover??(state.lo+state.hi)/2;
+    const depth=Math.max(1,span);
+    zoom(pivot-(pivot-state.lo || depth/2)*f, pivot+(state.hi-pivot || depth/2)*f);
+  }
+  function byPointer(card,e) {
+    const rect=card.canvas.getBoundingClientRect();
+    return nearest((e.clientX-rect.left-(card.plot?.left || 64))/(card.plot?.width || Math.max(1,rect.width-79)));
+  }
+  for(const card of cards){
+    const c=card.canvas;
+    c.addEventListener('pointermove',e=>{
+      const idx=byPointer(card,e);
+      if(state.drag){state.drag.b=idx;state.hover=idx;sync();}
+      else if(!state.pinned && idx!==state.hover){state.hover=idx;sync();}
+    });
+    c.addEventListener('pointerleave',()=>{if(!state.pinned&&!state.drag){state.hover=null;sync();}});
+    c.addEventListener('pointerdown',e=>{
+      if(e.button!==0 || !state.points.length)return;
+      const i=byPointer(card,e);
+      if(e.pointerType==='touch'){state.hover=i;state.pinned=true;sync();return;}
+      state.drag={a:i,b:i,x:e.clientX};
+      c.setPointerCapture?.(e.pointerId);
+      sync();
+    });
+    c.addEventListener('pointerup',e=>{
+      if(!state.drag)return;
+      const drag=state.drag,i=byPointer(card,e);state.drag=null;
+      if(Math.abs(e.clientX-drag.x)>12 && drag.a!==i) zoom(drag.a,i);
+      else{state.hover=i;state.pinned=true;sync();}
+    });
+    c.addEventListener('pointercancel',()=>{state.drag=null;sync();});
+    c.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){state.pinned=false;state.hover=null;}
+      else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        state.hover=Math.max(state.lo,Math.min(state.hi,(state.hover??state.lo)+(e.key==='ArrowRight'?1:-1)));
+        state.pinned=true;
+      }else if(e.key==='+'||e.key==='=') scale(.5);
+      else if(e.key==='-') scale(2);
+      else if(e.key==='Home') zoom(0,state.points.length-1);
+      else return;
+      e.preventDefault();sync();
+    });
+  }
+  for(const b of document.querySelectorAll('[data-axis]')){
+    b.addEventListener('click',()=>{
+      state.axis=b.dataset.axis;
+      document.querySelectorAll('[data-axis]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+      sync();
+    });
+  }
+  by('query').addEventListener('submit',e=>{e.preventDefault();load();});
+  by('source').addEventListener('change',()=>selectPairs());
+  by('pair').addEventListener('change',()=>{defaultRange();refreshDays();});
+  by('metric').addEventListener('change',()=>{legend();sync();});
+  by('refresh-inventory').addEventListener('click',()=>inventory());
+  by('zoom-in').addEventListener('click',()=>scale(.5));
+  by('zoom-out').addEventListener('click',()=>scale(2));
+  by('reset-view').addEventListener('click',()=>zoom(0,state.points.length-1));
+  by('clear-focus').addEventListener('click',()=>{state.pinned=false;state.hover=null;sync();});
+  by('distribution-window').addEventListener('change',sync);
+  by('distribution-metric').addEventListener('change',sync);
+  by('coverage-day').addEventListener('change',()=>{dayRequest++;by('audit-day').disabled=false;by('day-summary').textContent='Inventaire des segments archivés.';});
+  by('audit-day').addEventListener('click',dayAudit);
+  by('load-distribution').addEventListener('click',distribution);
+  if('ResizeObserver' in window){
+    const ro=new ResizeObserver(()=>sync());
+    cards.forEach(c=>ro.observe(c.canvas));
+  } else window.addEventListener('resize',()=>sync());
+  inventory(true);
+})();
