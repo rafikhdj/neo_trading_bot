@@ -23,6 +23,11 @@ opening the downloaded launcher, run `bash ./Ouvrir-Research-Lab.command` from
 Terminal in the extracted folder. The preview intentionally has no trading
 pages.
 
+Hover or focus a **?** next to a chart legend or an indicator in the
+inspector for a short definition. Click it for its calculation and a numeric
+example. Click the chart first to pin an event while browsing the inspector.
+The **Glossaire** button opens all 17 definitions, even before data is loaded.
+
 ## Sources and interpretation
 
 The default source is the sealed Kraken recorder data at
