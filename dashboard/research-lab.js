@@ -103,7 +103,7 @@
   const timeStr = x => Number.isFinite(epoch(x)) ? utc.format(new Date(epoch(x))) + ' UTC' : '—';
   const finite = x => x !== null && x !== '' && x !== undefined && Number.isFinite(Number(x));
   const display = x => finite(x) ? number.format(Number(x)) : '—';
-  const state = {candleMode:false,interval:0,sources:[], points:[], fields:new Set(), axis:'time', lo:0, hi:0, hover:null,
+  const state = {candleMode:false,candleStyle:true,interval:0,sources:[], points:[], fields:new Set(), axis:'time', lo:0, hi:0, hover:null,
     pinned:false, drag:null, controller:null, request:0, inventoryRequest:0, native:true, frame:0,
     rangePair:'', selection:null, quality:{}, distributionRequest:0, distributionController:null, distributionKey:''};
   const priceSeries=['mid','bid','ask','trade_price'];
@@ -135,7 +135,7 @@
       empty:wrap.querySelector('.lab-series-empty'), cols:[], plot:null};
   });
   const panels=new Map(cards.map(c=>[c.id,c]));
-  const panelTitle=id=>id==='price'?(state.candleMode?'Chandeliers · transactions':'Prix et cotations'):id==='volume'?'Volumes exécutés':fieldLabel(id);
+  const panelTitle=id=>id==='price'?(state.candleMode?(state.candleStyle?'Chandeliers · transactions':'Clôtures agrégées · transactions'):'Prix et cotations'):id==='volume'?'Volumes exécutés':fieldLabel(id);
   function saveLayout() {
     try { localStorage.setItem(storageKey,JSON.stringify(layout)); }
     catch { /* Session-local if storage is unavailable. */ }
@@ -369,7 +369,7 @@
     state.controller=controller;
     const duration=Date.parse(range.end)-Date.parse(range.start);
     const requested=by('view-mode').value;
-    const candleMode=requested==='candles'||duration>3600000;
+    const candleMode=requested==='candles'||requested==='line'||duration>3600000;
     const query=new URLSearchParams({source,pair,...range,limit:by('limit').value});
     if(candleMode) query.set('interval',by('candle-interval').value);
     const route='/api/research-lab/';
@@ -385,6 +385,7 @@
       if(data.metric_windows) meta.metric_windows=data.metric_windows;
       state.selection={source,pair,...range};
       state.candleMode=candleMode;
+      state.candleStyle=requested!=='line';
       state.interval=data.interval_seconds||0;
       const eventAxis=document.querySelector('[data-axis="event"]');
       eventAxis.disabled=candleMode;
@@ -400,7 +401,7 @@
       if(candleMode){
         const pending=Number(meta.index_pending||0);
         const unit=state.interval>=3600?display(state.interval/3600)+' h':state.interval>=60?display(state.interval/60)+' min':display(state.interval)+' s';
-        notice(display(n)+' chandeliers · '+unit+' · transactions réellement enregistrées · '+display(meta.indexed_chunks||0)+' / '+display(meta.sealed_chunks||0)+' fragments indexés'+(meta.status==='partial'?' · couverture partielle':'')+
+        notice(display(n)+(state.candleStyle?' chandeliers':' clôtures agrégées')+' · '+unit+' · transactions réellement enregistrées · '+display(meta.indexed_chunks||0)+' / '+display(meta.sealed_chunks||0)+' fragments indexés'+(meta.status==='partial'?' · couverture partielle':'')+
           (pending?' · indexation en cours ou fragments non valides. Rechargez ultérieurement.':'.')+
           (requested==='ticks'?' Les longues plages passent en chandeliers ; utilisez le zoom pour les ticks.':''),pending||!n||meta.status==='partial'?'warning':'info');
       }else notice(n ? display(n)+' point'+(n===1?'':'s')+' chargé'+(n===1?'':'s')+
@@ -509,13 +510,13 @@
       const price=id==='price', volume=id==='volume';
       const series=price?(state.candleMode?['trade_price']:priceSeries):volume?visibleVolume():[id];
       const sig=series.join(',');
-      const key=String(state.candleMode)+sig+series.map(k=>fieldLabel(k)+unit(k)).join('|')+series.map(k=>state.fields.has(k)?'1':'0').join('');
+      const key=String(state.candleMode)+String(state.candleStyle)+sig+series.map(k=>fieldLabel(k)+unit(k)).join('|')+series.map(k=>state.fields.has(k)?'1':'0').join('');
       if(legend.dataset.key!==key){
         legend.dataset.key=key;
         legend.replaceChildren(...series.map(k=>{
           const item=el('span',undefined,'lab-legend-item');
           const sw=el('i'); sw.style.backgroundColor=labels[k][1];sw.setAttribute('aria-hidden','true');
-          const label=(state.candleMode&&k==='trade_price'?'OHLC':fieldLabel(k))+' · '+unit(k);
+          const label=(state.candleMode&&k==='trade_price'?(state.candleStyle?'OHLC':'Clôture'):fieldLabel(k))+' · '+unit(k);
           if(price||volume){
             const button=el('button',undefined,'lab-series-toggle');
             button.type='button';
@@ -572,6 +573,7 @@
   }
   function isBreak(a,b) {
     if(!a || !b) return true;
+    if(state.candleMode&&b.t-a.t>state.interval*1000)return true;
     if(a.segment !== b.segment && (a.segment!==undefined || b.segment!==undefined)) return true;
     return (a.segment==null || b.segment==null ||
       state.breaks.some(([start,end])=>a.t<end && b.t>=start));
@@ -591,7 +593,7 @@
     let min=Infinity,max=-Infinity;
     for(const p of visible) for(const key of card.cols) if(finite(p[key])) {
       const v=Number(p[key]); if(v<min)min=v;if(v>max)max=v;
-      if(state.candleMode&&card.id==='price'&&finite(p.low)&&finite(p.high)){
+      if(state.candleMode&&state.candleStyle&&card.id==='price'&&finite(p.low)&&finite(p.high)){
         min=Math.min(min,p.low); max=Math.max(max,p.high);
       }
     }
@@ -627,7 +629,7 @@
       visible.forEach((p,j)=>{
         if(!finite(p[key])) return;
         const x=tx(p,state.lo+j),y=ty(Number(p[key]));
-        if(state.candleMode&&isTrade&&finite(p.open)&&finite(p.high)&&finite(p.low)&&finite(p.close)){
+        if(state.candleMode&&state.candleStyle&&isTrade&&finite(p.open)&&finite(p.high)&&finite(p.low)&&finite(p.close)){
           const color=p.close>=p.open?'#72c98e':'#fa928c';
           cx.beginPath();cx.strokeStyle=color;cx.fillStyle=color;
           cx.moveTo(x,ty(p.high));cx.lineTo(x,ty(p.low));cx.stroke();
@@ -637,7 +639,7 @@
           const width=state.candleMode?barWidth/2:1.5;
           const bump=key==='sell_volume'?0:key==='buy_volume'?-width: -width/2;
           cx.fillRect(x+bump,Math.min(y,ty(0)),width,Math.abs(y-ty(0)));
-        }else if(isTrade || !prev || isBreak(prev,p)){
+        }else if((isTrade&&!state.candleMode) || !prev || isBreak(prev,p)){
           cx.moveTo(x-1,y);cx.lineTo(x+1.5,y);
         }else if(state.native && Number(p.i) > Number(prev.i)+1){
           sparse.push([prevX,prevY,x,y]);
@@ -645,7 +647,7 @@
         }else{cx.moveTo(prevX,prevY);cx.lineTo(x,y);}
         prev=p;prevX=x;prevY=y;
       });
-      if(!isVolume&&!(state.candleMode&&isTrade))cx.stroke();cx.globalAlpha=1;
+      if(!isVolume&&!(state.candleMode&&state.candleStyle&&isTrade))cx.stroke();cx.globalAlpha=1;
       if(sparse.length){
         cx.globalAlpha=.6;cx.setLineDash([2,3]);cx.beginPath();
         for(const [a,b,x,y] of sparse){cx.moveTo(a,b);cx.lineTo(x,y);}
@@ -897,7 +899,7 @@
       state.points[state.hi].t+(state.candleMode?state.interval*1000:1000));
     if(a>=b)return;
     setRange(Math.floor(a/1000)*1000,Math.ceil(b/1000)*1000);
-    by('view-mode').value=ticks?'ticks':'auto';
+    by('view-mode').value=ticks?'ticks':(by('view-mode').value==='line'?'line':'auto');
     if(!ticks)by('candle-interval').value='auto';
     load();
   }
