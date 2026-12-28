@@ -1,7 +1,7 @@
 # Research Lab: long history and candlesticks
 
 The Auto view loads native events for ranges up to 60 minutes and switches to
-OHLCV candles for longer ranges. The candles use the normalized, actually
+OHLCV candles for longer ranges. A close-price line view is also selectable. The candles use the normalized, actually
 executed Kraken trades, not chart samples or synthetic book prices. The UTC
 interval is selectable; when necessary it grows to stay within the point
 budget. Empty buckets are not filled. Full history uses the selected source's
