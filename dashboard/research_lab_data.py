@@ -233,6 +233,21 @@ class ResearchLabData:
             raise ValueError("choose a positive interval of at most 60 minutes")
         return key,pair,start,end,entries
 
+    def candles(self, params):
+        from dashboard.research_lab_candles import candles
+        key,pair=self._select(params)
+        if key is None:
+            raise ValueError("unknown research source")
+        root=self.sources[key].path
+        entries=_chunks(root)
+        sealed=[c for c in entries if not c.partial]
+        if not sealed:
+            return {"points":[],"quality":{"status":"no_data"},"mode":"candles"}
+        start=_parse_utc(params["start"]) if params.get("start") else min(c.t for c in sealed)
+        end=_parse_utc(params["end"]) if params.get("end") else max(c.t+SLOT_MS for c in sealed)
+        return candles(root, entries, pair, start, end, int(params.get("limit") or DEFAULT_LIMIT),
+                       params.get("interval")) | {"source":key,"pair":pair}
+
     def explore(self, params):
         limit=int(params.get("limit") or DEFAULT_LIMIT)
         if not 1<=limit<=MAX_LIMIT:
