@@ -47,6 +47,14 @@ def run():
                         assert p.locator('[data-axis=event]').is_disabled()
                         assert p.locator("#load-distribution").is_disabled()
                         assert "120 / 120 fragments indexés" in p.locator("#lab-status").inner_text()
+                        p.locator("#view-mode").select_option("line")
+                        p.locator("#load").click()
+                        p.wait_for_function("document.querySelector('#price-title').textContent.includes('Clôtures agrégées')")
+                        assert p.locator("#price-chart canvas").is_visible()
+                        p.locator("#view-mode").select_option("candles")
+                        p.locator("#load").click()
+                        p.wait_for_function("document.querySelector('#price-title').textContent.includes('Chandeliers')")
+
                         for _ in range(12):
                             if not p.locator("#ticks-zoom").is_disabled():break
                             p.locator("#zoom-in").click()
