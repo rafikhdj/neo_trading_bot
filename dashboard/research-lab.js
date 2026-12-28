@@ -103,7 +103,7 @@
   const timeStr = x => Number.isFinite(epoch(x)) ? utc.format(new Date(epoch(x))) + ' UTC' : '—';
   const finite = x => x !== null && x !== '' && x !== undefined && Number.isFinite(Number(x));
   const display = x => finite(x) ? number.format(Number(x)) : '—';
-  const state = {sources:[], points:[], fields:new Set(), axis:'time', lo:0, hi:0, hover:null,
+  const state = {candleMode:false,candleStyle:true,interval:0,sources:[], points:[], fields:new Set(), axis:'time', lo:0, hi:0, hover:null,
     pinned:false, drag:null, controller:null, request:0, inventoryRequest:0, native:true, frame:0,
     rangePair:'', selection:null, quality:{}, distributionRequest:0, distributionController:null, distributionKey:''};
   const priceSeries=['mid','bid','ask','trade_price'];
@@ -135,7 +135,7 @@
       empty:wrap.querySelector('.lab-series-empty'), cols:[], plot:null};
   });
   const panels=new Map(cards.map(c=>[c.id,c]));
-  const panelTitle=id=>id==='price'?'Prix et cotations':id==='volume'?'Volumes exécutés':fieldLabel(id);
+  const panelTitle=id=>id==='price'?(state.candleMode?(state.candleStyle?'Chandeliers · transactions':'Clôtures agrégées · transactions'):'Prix et cotations'):id==='volume'?'Volumes exécutés':fieldLabel(id);
   function saveLayout() {
     try { localStorage.setItem(storageKey,JSON.stringify(layout)); }
     catch { /* Session-local if storage is unavailable. */ }
@@ -294,6 +294,8 @@
     }
     const dl=el('dl',undefined,'lab-kv'); box.append(dl);
     if ('status' in q) addKV(dl,'État de la plage',statusText(q.status));
+    if(finite(q.indexed_chunks)) addKV(dl,'Fragments indexés',display(q.indexed_chunks)+' / '+display(q.sealed_chunks));
+    if(q.display_only) box.append(el('p','Vue agrégée des transactions enregistrées. Continuité et carnet non réaudités.','lab-flag'));
     const native=q.events_native ?? q.native_events ?? q.scanned_events;
     const returned=q.points_returned ?? q.returned ?? q.points;
     const bytes=q.bytes_scanned ?? q.bytes_read ?? q.scanned_bytes;
@@ -311,7 +313,7 @@
         raw_verified_quotes:'Cotations recoupées',sync_markers:'Resynchronisations',
         raw_verified_trades:'Transactions recoupées',connection_interruptions:'Coupures réseau',
         corrupted_chunks:'Fragments corrompus',recording_silences:'Silences du flux',normalized_quote_mismatches:'Cotations incohérentes',
-        observed_trade_id_discontinuities:'Sauts d’identifiants'};
+        observed_trade_id_discontinuities:'Sauts d’identifiants',recorded_interruptions_or_trade_anomalies:'Coupures ou anomalies enregistrées',duplicate_trade_ids:'Identifiants dupliqués'};
       Object.entries(counts).filter(([k,v])=>finite(v)).slice(0,10)
         .forEach(([k,v])=>addKV(dl,types[k]||k,display(v)));
     }
@@ -337,7 +339,7 @@
     state.points=(Array.isArray(ps)?ps:[]).filter(p=>p && Number.isFinite(epoch(p.t)))
       .map((p,j)=>({...p,t:epoch(p.t), _order:j}))
       .sort((a,b)=>a.t-b.t || a._order-b._order);
-    state.native=state.points.length > 0 && state.points.every((p,j,rows)=>finite(p.i)
+    state.native=!state.candleMode && state.points.length > 0 && state.points.every((p,j,rows)=>finite(p.i)
       && Number.isSafeInteger(Number(p.i)) && (!j || Number(p.i)>Number(rows[j-1].i)));
     state.fields=new Set(Object.keys(labels).filter(k=>state.points.some(p=>finite(p[k]))));
     state.lo=0; state.hi=Math.max(0,state.points.length-1); state.hover=null; state.pinned=false; state.drag=null;
@@ -365,25 +367,44 @@
     state.controller?.abort();
     const controller=new AbortController(), token=++state.request;
     state.controller=controller;
+    const duration=Date.parse(range.end)-Date.parse(range.start);
+    const requested=by('view-mode').value;
+    const candleMode=requested==='candles'||requested==='line'||duration>3600000;
     const query=new URLSearchParams({source,pair,...range,limit:by('limit').value});
+    if(candleMode) query.set('interval',by('candle-interval').value);
     const route='/api/research-lab/';
-    notice('Chargement des événements et vérification de la couverture…');
+    notice(candleMode?'Chargement des chandeliers indexés…':'Chargement des événements et vérification de la couverture…');
     by('load').disabled=true;
     // Audit may involve its own scan. Use the explore audit immediately, then
     // supplement it only if the server did not include anything.
     try{
-      const data=await get(route+'explore?'+query,controller.signal);
+      const data=await get(route+(candleMode?'candles?':'explore?')+query,controller.signal);
       if(token!==state.request) return;
       const meta={...(data.quality || {})};
       if(data.units) meta.units=data.units;
       if(data.metric_windows) meta.metric_windows=data.metric_windows;
       state.selection={source,pair,...range};
+      state.candleMode=candleMode;
+      state.candleStyle=requested!=='line';
+      state.interval=data.interval_seconds||0;
+      const eventAxis=document.querySelector('[data-axis="event"]');
+      eventAxis.disabled=candleMode;
+      if(candleMode){
+        state.axis='time';
+        document.querySelectorAll('[data-axis]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.axis==='time')));
+      }
       setPoints(data.points,meta,pair);
       renderQuality(meta);
       const n=state.points.length;
       const sampled=data.truncated || data.sampled || meta.truncated || meta.downsampled || meta.limited || meta.chart_sampled ||
         (finite(meta.events_native) && Number(meta.events_native)>n);
-      notice(n ? display(n)+' point'+(n===1?'':'s')+' chargé'+(n===1?'':'s')+
+      if(candleMode){
+        const pending=Number(meta.index_pending||0);
+        const unit=state.interval>=3600?display(state.interval/3600)+' h':state.interval>=60?display(state.interval/60)+' min':display(state.interval)+' s';
+        notice(display(n)+(state.candleStyle?' chandeliers':' clôtures agrégées')+' · '+unit+' · transactions réellement enregistrées · '+display(meta.indexed_chunks||0)+' / '+display(meta.sealed_chunks||0)+' fragments indexés'+(meta.status==='partial'?' · couverture partielle':'')+
+          (pending?' · indexation en cours ou fragments non valides. Rechargez ultérieurement.':'.')+
+          (requested==='ticks'?' Les longues plages passent en chandeliers ; utilisez le zoom pour les ticks.':''),pending||!n||meta.status==='partial'?'warning':'info');
+      }else notice(n ? display(n)+' point'+(n===1?'':'s')+' chargé'+(n===1?'':'s')+
         (sampled ? ' · résultat borné, resserrez la plage pour voir les événements fins.' : '.')
         : 'Aucun événement dans cette plage. Essayez une date couverte.',sampled || !n?'warning':'info');
       if(!Object.keys(data.quality||{}).length) {
@@ -396,7 +417,7 @@
       }
     } catch(e) {
       if(e.name==='AbortError' || token!==state.request) return;
-      state.selection=null;
+      state.selection=null; state.candleMode=false;
       setPoints([],{},pair);
       by('lab-empty').textContent='Impossible de charger cette plage.';
       renderQuality({status:'error',detail:e.message});
@@ -464,7 +485,7 @@
   function updateSeries(card) {
     const {id,canvas,empty}=card;
     const available=state.fields;
-    const panelSeries=id==='price'?priceSeries:id==='volume'?visibleVolume():[id];
+    const panelSeries=id==='price'?(state.candleMode?['trade_price']:priceSeries):id==='volume'?visibleVolume():[id];
     const enabled=k=>available.has(k)&&!layout.off.includes(k);
     card.cols=panelSeries.filter(enabled);
     canvas.hidden=!card.cols.length;
@@ -487,15 +508,15 @@
       title.textContent=panelTitle(id);
       canvas.setAttribute('aria-label',panelTitle(id)+' : flèches pour naviguer, plus ou moins pour zoomer');
       const price=id==='price', volume=id==='volume';
-      const series=price?priceSeries:volume?visibleVolume():[id];
+      const series=price?(state.candleMode?['trade_price']:priceSeries):volume?visibleVolume():[id];
       const sig=series.join(',');
-      const key=sig+series.map(k=>fieldLabel(k)+unit(k)).join('|')+series.map(k=>state.fields.has(k)?'1':'0').join('');
+      const key=String(state.candleMode)+String(state.candleStyle)+sig+series.map(k=>fieldLabel(k)+unit(k)).join('|')+series.map(k=>state.fields.has(k)?'1':'0').join('');
       if(legend.dataset.key!==key){
         legend.dataset.key=key;
         legend.replaceChildren(...series.map(k=>{
           const item=el('span',undefined,'lab-legend-item');
           const sw=el('i'); sw.style.backgroundColor=labels[k][1];sw.setAttribute('aria-hidden','true');
-          const label=fieldLabel(k)+' · '+unit(k);
+          const label=(state.candleMode&&k==='trade_price'?(state.candleStyle?'OHLC':'Clôture'):fieldLabel(k))+' · '+unit(k);
           if(price||volume){
             const button=el('button',undefined,'lab-series-toggle');
             button.type='button';
@@ -552,6 +573,7 @@
   }
   function isBreak(a,b) {
     if(!a || !b) return true;
+    if(state.candleMode&&b.t-a.t>state.interval*1000)return true;
     if(a.segment !== b.segment && (a.segment!==undefined || b.segment!==undefined)) return true;
     return (a.segment==null || b.segment==null ||
       state.breaks.some(([start,end])=>a.t<end && b.t>=start));
@@ -571,6 +593,9 @@
     let min=Infinity,max=-Infinity;
     for(const p of visible) for(const key of card.cols) if(finite(p[key])) {
       const v=Number(p[key]); if(v<min)min=v;if(v>max)max=v;
+      if(state.candleMode&&state.candleStyle&&card.id==='price'&&finite(p.low)&&finite(p.high)){
+        min=Math.min(min,p.low); max=Math.max(max,p.high);
+      }
     }
     cx.font='10px ui-monospace, monospace';
     cx.fillStyle='#a6b2bc';cx.strokeStyle='#27343f';
@@ -598,16 +623,23 @@
       let prev=null, prevX=0, prevY=0;
       cx.strokeStyle=labels[key][1];cx.fillStyle=labels[key][1];cx.lineWidth=key==='mid'?1.5:1.15;
       const isTrade=key==='trade_price', isVolume=card.id==='volume';
+      const barWidth=Math.max(1,Math.min(14,(gW/Math.max(1,visible.length))*.75));
       const sparse = [];
       cx.beginPath();
       visible.forEach((p,j)=>{
         if(!finite(p[key])) return;
         const x=tx(p,state.lo+j),y=ty(Number(p[key]));
-        if(isVolume){
+        if(state.candleMode&&state.candleStyle&&isTrade&&finite(p.open)&&finite(p.high)&&finite(p.low)&&finite(p.close)){
+          const color=p.close>=p.open?'#72c98e':'#fa928c';
+          cx.beginPath();cx.strokeStyle=color;cx.fillStyle=color;
+          cx.moveTo(x,ty(p.high));cx.lineTo(x,ty(p.low));cx.stroke();
+          cx.fillRect(x-barWidth/2,Math.min(ty(p.open),ty(p.close)),barWidth,Math.max(1,Math.abs(ty(p.open)-ty(p.close))));
+        }else if(isVolume){
           cx.globalAlpha=.72;
-          const bump=key==='sell_volume'?.8:key==='buy_volume'?-.8:0;
-          cx.fillRect(x+bump,Math.min(y,ty(0)),1.5,Math.abs(y-ty(0)));
-        }else if(isTrade || !prev || isBreak(prev,p)){
+          const width=state.candleMode?barWidth/2:1.5;
+          const bump=key==='sell_volume'?0:key==='buy_volume'?-width: -width/2;
+          cx.fillRect(x+bump,Math.min(y,ty(0)),width,Math.abs(y-ty(0)));
+        }else if((isTrade&&!state.candleMode) || !prev || isBreak(prev,p)){
           cx.moveTo(x-1,y);cx.lineTo(x+1.5,y);
         }else if(state.native && Number(p.i) > Number(prev.i)+1){
           sparse.push([prevX,prevY,x,y]);
@@ -615,7 +647,7 @@
         }else{cx.moveTo(prevX,prevY);cx.lineTo(x,y);}
         prev=p;prevX=x;prevY=y;
       });
-      if(!isVolume)cx.stroke();cx.globalAlpha=1;
+      if(!isVolume&&!(state.candleMode&&state.candleStyle&&isTrade))cx.stroke();cx.globalAlpha=1;
       if(sparse.length){
         cx.globalAlpha=.6;cx.setLineDash([2,3]);cx.beginPath();
         for(const [a,b,x,y] of sparse){cx.moveTo(a,b);cx.lineTo(x,y);}
@@ -637,14 +669,15 @@
     cx.restore();
     cx.fillStyle='#a6b2bc';cx.textAlign='center';
     const a=coord(array[state.lo],state.lo), b=coord(array[state.hi],state.hi);
+    const axisDate=v=>b-a>=86400000?new Intl.DateTimeFormat('fr-FR',{timeZone:'UTC',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)):miniUtc.format(new Date(v));
     if(a===b){
-      cx.fillText(state.axis==='time'?miniUtc.format(new Date(a)):'#'+axisNum.format(a),left+gW/2,h-7);
+      cx.fillText(state.axis==='time'?axisDate(a):'#'+axisNum.format(a),left+gW/2,h-7);
     }else{
       const ticks=gW<330?3:5;
       for(let j=0;j<ticks;j++){
         const f=j/(ticks-1), v=a+(b-a)*f;
         cx.textAlign=j===0?'left':j===ticks-1?'right':'center';
-        cx.fillText(state.axis==='time'?miniUtc.format(new Date(v)):'#'+number.format(Math.round(v)),left+gW*f,h-7);
+        cx.fillText(state.axis==='time'?axisDate(v):'#'+number.format(Math.round(v)),left+gW*f,h-7);
       }
     }
   }
@@ -657,10 +690,14 @@
     }else by('view-range').textContent='';
     by('zoom-out').disabled=!ps.length || (state.lo===0&&state.hi===ps.length-1);
     by('reset-view').disabled=by('zoom-out').disabled;
-    by('zoom-in').disabled=state.hi-state.lo<2;
+    by('zoom-in').disabled=state.hi-state.lo<1;
+    const span=ps.length?ps[state.hi].t-ps[state.lo].t+(state.candleMode?state.interval*1000:1):0;
+    by('reload-zoom').disabled=!ps.length;
+    by('ticks-zoom').hidden=!state.candleMode;
+    by('ticks-zoom').disabled=!ps.length||span>3600000;
     const p=ps[state.hover];
     by('point-meta').textContent=p
-      ? timeStr(p.t)+' · '+(state.native?'#'+display(p.i):'reçu #'+display(state.hover+1))+
+      ? timeStr(p.t)+' · '+(state.candleMode?'chandelier':state.native?'#'+display(p.i):'reçu #'+display(state.hover+1))+
         (p.segment!==undefined && p.segment!==null ? ' · segment '+p.segment : '')+
         (p.kind ? ' · '+({trade:'transaction',quote:'cotation'}[p.kind] || p.kind) : '')
       : 'Survolez le graphique. Cliquez pour fixer un point et ouvrir l’aide de ses indicateurs.';
@@ -671,14 +708,18 @@
       clearDistribution();
       if(key) by('distribution-status').textContent='Ancre #'+display(p.i)+' · Cliquez sur Calculer pour examiner les observations précédentes.';
     }
+    if(state.candleMode) by('distribution-status').textContent='Pour calculer une distribution native, zoomez puis chargez les ticks. Les chandeliers ne sont pas utilisés pour ce calcul.';
     const distributionUsable=!!(key&&state.selection);
     by('load-distribution').disabled=!distributionUsable;
     if(p!==inspectorPoint){
       inspectorPoint=p;
       const dl=by('point-fields');dl.replaceChildren();
       if(p){
+        if(state.candleMode){
+          for(const [k,name] of [['open','Ouverture'],['high','Plus haut'],['low','Plus bas'],['close','Clôture'],['trades','Transactions']]) addKV(dl,name,display(p[k]));
+        }
         for(const k of Object.keys(labels)){
-          if(!finite(p[k])) continue;
+          if(!finite(p[k])||(state.candleMode&&k==='trade_price')) continue;
           const term=el('dt');
           term.append(metricHelp(k,'inspector'),document.createTextNode(' '+fieldLabel(k)));
           dl.append(term,el('dd',display(p[k])+' '+unit(k)));
@@ -775,11 +816,14 @@
     sync();
   }
   function scale(f) {
-    const span=state.hi-state.lo;
-    if(span<=0 && f<=1)return;
+    const n=state.points.length;
+    if(!n)return;
+    const count=state.hi-state.lo+1;
+    const target=Math.max(1,Math.min(n,f<1?Math.floor(count*f):Math.ceil(count*f)));
+    if(target===count)return;
     const pivot=state.hover??(state.lo+state.hi)/2;
-    const depth=Math.max(1,span);
-    zoom(pivot-(pivot-state.lo || depth/2)*f, pivot+(state.hi-pivot || depth/2)*f);
+    const left=Math.max(0,Math.min(n-target,Math.round(pivot-(target-1)/2)));
+    zoom(left,left+target-1);
   }
   function byPointer(card,e) {
     const rect=card.canvas.getBoundingClientRect();
@@ -840,6 +884,27 @@
       sync();
     });
   }
+  function setRange(a,b){
+    by('start').value=new Date(a).toISOString().slice(0,19);
+    by('end').value=new Date(b).toISOString().slice(0,19);
+  }
+  by('full-range').addEventListener('click',()=>{
+    const s=sources(),a=epoch(s?.start),b=epoch(s?.end);
+    if(!Number.isFinite(a)||!Number.isFinite(b))return;
+    setRange(a,b);by('view-mode').value='auto';load();
+  });
+  function reloadZoom(ticks=false){
+    if(!state.points.length||!state.selection)return;
+    const a=state.points[state.lo].t, b=Math.min(Date.parse(state.selection.end),
+      state.points[state.hi].t+(state.candleMode?state.interval*1000:1000));
+    if(a>=b)return;
+    setRange(Math.floor(a/1000)*1000,Math.ceil(b/1000)*1000);
+    by('view-mode').value=ticks?'ticks':(by('view-mode').value==='line'?'line':'auto');
+    if(!ticks)by('candle-interval').value='auto';
+    load();
+  }
+  by('reload-zoom').addEventListener('click',()=>reloadZoom());
+  by('ticks-zoom').addEventListener('click',()=>reloadZoom(true));
   by('query').addEventListener('submit',e=>{e.preventDefault();load();});
   by('source').addEventListener('change',()=>selectPairs());
   by('pair').addEventListener('change',()=>{defaultRange();refreshDays();});
