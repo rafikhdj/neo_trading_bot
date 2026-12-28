@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Neo · Research Lab</title>
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/research-lab.css?v=layout-1">
-  <script src="/research-lab.js?v=layout-1" defer></script>
+  <link rel="stylesheet" href="/research-lab.css?v=range-2">
+  <script src="/research-lab.js?v=range-2" defer></script>
 </head>
 <body>
   <header><div class="logo">neo<span>·</span></div><span class="tag">Research Lab</span><span class="lab-readonly right"><i></i> Lecture seule · Historique</span></header>
@@ -21,8 +21,10 @@
       <label>Marché<select id="pair" disabled></select></label>
       <label>Début · UTC<input id="start" type="datetime-local" step="1" required></label>
       <label>Fin · UTC<input id="end" type="datetime-local" step="1" required></label>
-      <label>Limite<select id="limit"><option value="250">250 événements</option><option value="1000" selected>1 000 événements</option><option value="5000">5 000 événements</option></select></label>
-      <button id="load" type="submit" disabled>Charger</button>
+      <label>Vue<select id="view-mode"><option value="auto" selected>Automatique</option><option value="candles">Chandeliers</option><option value="ticks">Ticks natifs (≤ 60 min)</option></select></label>
+      <label>Unité des chandeliers<select id="candle-interval"><option value="auto">Automatique</option><option value="60">1 min</option><option value="300">5 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 h</option><option value="14400">4 h</option><option value="86400">1 j</option></select></label>
+      <label>Limite de points<select id="limit"><option value="250">250 points</option><option value="1000" selected>1 000 points</option><option value="5000">5 000 points</option></select></label>
+      <button id="load" type="submit" disabled>Charger</button><button id="full-range" type="button" class="secondary">Tout l’historique</button>
     </form>
     <div id="lab-status" role="status" class="lab-status" aria-live="polite"></div>
     <div class="lab-workspace">
@@ -34,7 +36,7 @@
           </div>
           <div id="lab-empty" class="lab-empty">Sélectionnez une source, un marché et une plage UTC.</div>
           <div id="chart-stack" hidden>
-            <div class="lab-viewbar"><span id="view-range"></span><div class="actions"><button type="button" class="secondary control" id="zoom-in" aria-label="Zoom avant">+</button><button type="button" class="secondary control" id="zoom-out" aria-label="Zoom arrière">−</button><button type="button" class="secondary control" id="reset-view">Réinitialiser</button></div></div>
+            <div class="lab-viewbar"><span id="view-range"></span><div class="actions"><button type="button" class="secondary control" id="zoom-in" aria-label="Zoom avant">+</button><button type="button" class="secondary control" id="zoom-out" aria-label="Zoom arrière">−</button><button type="button" class="secondary control" id="reset-view">Réinitialiser</button><button type="button" class="secondary control" id="reload-zoom">Charger le zoom</button><button type="button" class="secondary control" id="ticks-zoom" hidden>Ticks du zoom</button></div></div>
             <div class="lab-layout">
               <label>Ajouter un panneau<select id="add-chart"></select></label>
               <button type="button" class="secondary control" id="reset-layout">Affichage par défaut</button>
@@ -56,7 +58,7 @@
                 <canvas tabindex="0"></canvas>
               </article>
             </template>
-            <p class="lab-hint">Cliquez sur la légende pour masquer une série. Glissez sur un graphique pour zoomer toutes les vues, cliquez pour fixer un événement. Échap libère le curseur. Les interruptions ne sont jamais reliées.</p>
+            <p class="lab-hint">Cliquez sur la légende pour masquer une série. Glissez sur un graphique pour zoomer toutes les vues, cliquez pour fixer un événement. Échap libère le curseur. Les interruptions ne sont jamais reliées. En vue chandeliers, chargez le zoom pour affiner la résolution ou afficher les ticks natifs.</p>
           </div>
         </section>
         <section class="panel lab-distribution" aria-labelledby="distribution-title">
