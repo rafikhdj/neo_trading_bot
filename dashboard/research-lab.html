@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Neo · Research Lab</title>
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/research-lab.css?v=range-2">
-  <script src="/research-lab.js?v=range-2" defer></script>
+  <link rel="stylesheet" href="/research-lab.css?v=dual-2">
+  <script src="/research-lab.js?v=dual-2" defer></script>
 </head>
 <body>
   <header><div class="logo">neo<span>·</span></div><span class="tag">Research Lab</span><span class="lab-readonly right"><i></i> Lecture seule · Historique</span></header>
@@ -21,7 +21,7 @@
       <label>Marché<select id="pair" disabled></select></label>
       <label>Début · UTC<input id="start" type="datetime-local" step="1" required></label>
       <label>Fin · UTC<input id="end" type="datetime-local" step="1" required></label>
-      <label>Vue<select id="view-mode"><option value="auto" selected>Automatique</option><option value="candles">Chandeliers</option><option value="line">Courbe agrégée (clôtures)</option><option value="ticks">Ticks natifs (≤ 60 min)</option></select></label>
+      <label>Vue<select id="view-mode"><option value="dual" selected>Chandeliers + ticks</option><option value="auto">Automatique</option><option value="candles">Chandeliers</option><option value="line">Courbe agrégée (clôtures)</option><option value="ticks">Ticks · toute durée</option></select></label>
       <label>Unité des chandeliers<select id="candle-interval"><option value="auto">Automatique</option><option value="60">1 min</option><option value="300">5 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 h</option><option value="14400">4 h</option><option value="86400">1 j</option></select></label>
       <label>Limite de points<select id="limit"><option value="250">250 points</option><option value="1000" selected>1 000 points</option><option value="5000">5 000 points</option></select></label>
       <button id="load" type="submit" disabled>Charger</button><button id="full-range" type="button" class="secondary">Tout l’historique</button>
@@ -34,6 +34,17 @@
             <div><p class="eyebrow">01 / Explorer</p><h2 id="market-title">Événements de marché</h2></div>
             <div class="filters lab-axis" role="group" aria-label="Axe partagé"><button type="button" aria-pressed="true" data-axis="time">Temps UTC</button><button type="button" aria-pressed="false" data-axis="event">Événements</button></div>
           </div>
+          <article id="overview-chart" class="lab-chart" hidden aria-labelledby="overview-title">
+            <div class="lab-chart-header"><h3 id="overview-title">Chandeliers · vue d’ensemble</h3><span id="overview-meta" class="sub"></span></div>
+            <canvas id="overview-canvas" tabindex="0" aria-label="Chandeliers UTC. Cliquez pour charger les ticks autour de cette heure, ou glissez pour sélectionner une plage."></canvas>
+            <div class="lab-overview-controls">
+              <label>Fenêtre tick<select id="detail-minutes"><option value="1">1 min</option><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
+              <button type="button" class="secondary control" id="detail-prev">← Précédent</button><button type="button" class="secondary control" id="detail-next">Suivant →</button>
+              <label>Début du détail · UTC<input id="detail-start" type="datetime-local" step="1"></label>
+              <button type="button" class="secondary control" id="detail-go">Charger les ticks</button><button type="button" class="secondary control" id="detail-full">Ticks sur toute la période</button>
+            </div>
+            <p class="lab-hint overview-help">Cliquez pour centrer la fenêtre tick. Glissez pour sélectionner jusqu’à 60 min ; au-delà, la fenêtre choisie est centrée sur la sélection. La zone verte indique la période tick chargée. Les ticks longue durée sont les transactions individuelles représentatives ; le carnet est chargé dans le détail.</p><p class="lab-hint" id="detail-status" role="status"></p>
+          </article>
           <div id="lab-empty" class="lab-empty">Sélectionnez une source, un marché et une plage UTC.</div>
           <div id="chart-stack" hidden>
             <div class="lab-viewbar"><span id="view-range"></span><div class="actions"><button type="button" class="secondary control" id="zoom-in" aria-label="Zoom avant">+</button><button type="button" class="secondary control" id="zoom-out" aria-label="Zoom arrière">−</button><button type="button" class="secondary control" id="reset-view">Réinitialiser</button><button type="button" class="secondary control" id="reload-zoom">Charger le zoom</button><button type="button" class="secondary control" id="ticks-zoom" hidden>Ticks du zoom</button></div></div>
@@ -58,7 +69,7 @@
                 <canvas tabindex="0"></canvas>
               </article>
             </template>
-            <p class="lab-hint">Cliquez sur la légende pour masquer une série. Glissez sur un graphique pour zoomer toutes les vues, cliquez pour fixer un événement. Échap libère le curseur. Les interruptions ne sont jamais reliées. En vue chandeliers, chargez le zoom pour affiner la résolution ou afficher les ticks natifs.</p>
+            <p class="lab-hint">Cliquez sur la légende pour masquer une série. Glissez sur un graphique pour zoomer toutes les vues, cliquez pour fixer un événement. Échap libère le curseur. Les interruptions ne sont jamais reliées. En vue double, le graphique du haut conserve toute la période ; le détail tick et ses indicateurs partagent le même axe et le même zoom.</p>
           </div>
         </section>
         <section class="panel lab-distribution" aria-labelledby="distribution-title">

@@ -21,6 +21,7 @@ class ResearchLabHTTP:
             "/api/research-lab/inventory": "inventory",
             "/api/research-lab/explore": "explore",
             "/api/research-lab/candles": "candles",
+            "/api/research-lab/trade-ticks": "trade_ticks",
             "/api/research-lab/quality": "quality",
             "/api/research-lab/distribution": "distribution",
         }

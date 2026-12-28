@@ -1,5 +1,25 @@
 # Research Lab: long history and candlesticks
 
+The default dual view retains the full-range candle overview above a separate
+native tick chart and microstructure panels. Click an hour or drag a short
+interval in the overview to load the detail; the window selector, precise UTC
+start and previous/next controls are also available. For a range over 60 minutes the second chart initially shows sampled genuine
+trade ticks across the entire period, without book indicators. The "Ticks sur
+toute la période" control restores it after a detailed replay. Short ranges
+initially show native ticks. A drag over 60 minutes
+centers the selected detail width rather than issuing an unbounded replay.
+Detail zoom, crosshair and native distributions do not replace the overview;
+the overview marks the selected range and native focus. An empty or failed
+detail is explicit, never filled with fabricated ticks. The sidebar audit
+describes the detail; the overview separately reports indexed coverage.
+
+The long-trade-tick display uses at most the selected point budget and returns
+individual recorded transactions, not OHLC or invented tick prices. When the
+budget is exceeded, each temporal bin contributes first, minimum-price,
+maximum-price and last print (deduplicated); the total available count and
+sampling are explicit. Volumes represent the displayed prints only. The
+full-depth native replay still has the 60-minute safety limit.
+
 The Auto view loads native events for ranges up to 60 minutes and switches to
 OHLCV candles for longer ranges. A close-price line view is also selectable. The candles use the normalized, actually
 executed Kraken trades, not chart samples or synthetic book prices. The UTC

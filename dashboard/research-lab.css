@@ -33,3 +33,5 @@
 .lab-series-toggle:disabled{opacity:.65;cursor:default}
 
 .lab-query{grid-template-columns:repeat(4,minmax(0,1fr))}.lab-viewbar .actions{white-space:normal;flex-wrap:wrap}#price-chart canvas{height:275px}@media(max-width:750px){.lab-query{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#overview-chart canvas{height:235px;touch-action:pan-y}#overview-meta{font-size:11px;margin-left:auto} .lab-overview-controls{display:flex;align-items:end;gap:7px;flex-wrap:wrap;padding:6px 10px 0}.lab-overview-controls label{font-size:10px;gap:4px}.lab-overview-controls input,.lab-overview-controls select{height:29px;font-size:11px;padding:4px 6px}.lab-overview-controls button{font-size:11px;padding:5px 8px}.overview-help{padding:0 10px;margin:6px 0 0;}#detail-status{padding:0 10px 9px;margin:6px 0 0;color:var(--muted)}

@@ -234,6 +234,12 @@ class ResearchLabData:
         return key,pair,start,end,entries
 
     def candles(self, params):
+        return self._indexed_trades(params, trade_ticks=False)
+
+    def trade_ticks(self, params):
+        return self._indexed_trades(params, trade_ticks=True)
+
+    def _indexed_trades(self, params, *, trade_ticks):
         from dashboard.research_lab_candles import candles
         key,pair=self._select(params)
         if key is None:
@@ -242,11 +248,11 @@ class ResearchLabData:
         entries=_chunks(root)
         sealed=[c for c in entries if not c.partial]
         if not sealed:
-            return {"points":[],"quality":{"status":"no_data"},"mode":"candles"}
+            return {"points":[],"quality":{"status":"no_data"},"mode":"trade_ticks" if trade_ticks else "candles"}
         start=_parse_utc(params["start"]) if params.get("start") else min(c.t for c in sealed)
         end=_parse_utc(params["end"]) if params.get("end") else max(c.t+SLOT_MS for c in sealed)
         return candles(root, entries, pair, start, end, int(params.get("limit") or DEFAULT_LIMIT),
-                       params.get("interval")) | {"source":key,"pair":pair}
+                       params.get("interval") if not trade_ticks else None, trade_ticks=trade_ticks) | {"source":key,"pair":pair}
 
     def explore(self, params):
         limit=int(params.get("limit") or DEFAULT_LIMIT)
