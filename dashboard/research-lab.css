@@ -31,3 +31,5 @@
 .lab-series-toggle[aria-pressed=false]{text-decoration:line-through;color:var(--muted)}
 .lab-series-toggle[aria-pressed=false] i{opacity:.35}
 .lab-series-toggle:disabled{opacity:.65;cursor:default}
+
+.lab-query{grid-template-columns:repeat(4,minmax(0,1fr))}.lab-viewbar .actions{white-space:normal;flex-wrap:wrap}#price-chart canvas{height:275px}@media(max-width:750px){.lab-query{grid-template-columns:repeat(2,minmax(0,1fr))}}
