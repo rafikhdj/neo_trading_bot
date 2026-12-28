@@ -120,7 +120,7 @@ def build(root, directory=None, progress=None):
         conn.close()
 
 
-def candles(root, chunks, pair, start, end, limit, requested, directory=None):
+def candles(root, chunks, pair, start, end, limit, requested, directory=None, *, trade_ticks=False):
     """Aggregate every indexed print in [start,end), not the display sample."""
     from dashboard.research_lab_data import SLOT_MS, _gap, _iso, _missing_slots
     root=Path(root).resolve()
@@ -139,6 +139,9 @@ def candles(root, chunks, pair, start, end, limit, requested, directory=None):
     path=index_path(root,directory)
     known={}
     buckets={}
+    samples={}
+    small=[]
+    sample_bins=max(1,limit//4)
     seen=set()
     duplicate=0
     if path.exists():
@@ -156,6 +159,21 @@ def candles(root, chunks, pair, start, end, limit, requested, directory=None):
                     duplicate+=1
                     continue
                 seen.add(tid)
+                if trade_ticks:
+                    point={"t":ns//1_000_000,"recv_ns":str(ns),"trade_id":str(tid),
+                           "kind":"trade","trade_price":p,"volume":q,
+                           "buy_volume":q if side=="buy" else 0.0,
+                           "sell_volume":q if side=="sell" else 0.0,"taker_side":side}
+                    if len(seen)<=limit:
+                        small.append(point)
+                    elif small:
+                        small.clear()
+                    bucket=min(sample_bins-1,(ns-start*1_000_000)*sample_bins//((end-start)*1_000_000))
+                    row=samples.setdefault(bucket,[point,point,point,point])
+                    if p<row[1]["trade_price"]: row[1]=point
+                    if p>row[2]["trade_price"]: row[2]=point
+                    row[3]=point
+                    continue
                 t=(ns//1_000_000//step)*step
                 if t not in buckets:
                     buckets[t]={"t":max(t,start),"kind":"candle","open":p,"high":p,"low":p,"close":p,
@@ -191,7 +209,16 @@ def candles(root, chunks, pair, start, end, limit, requested, directory=None):
             gaps[-1]=_gap(gaps[-1]["start_ms"],b,"index_pending")
         else: gaps.append(_gap(a,b,"index_pending"))
     markers=sum(known[k][3] for k in valid)
-    pts=[buckets[t] for t in sorted(buckets)]
+    if trade_ticks:
+        if len(seen)<=limit:
+            pts=small
+        else:
+            distinct={p["trade_id"]:p for row in samples.values() for p in row}
+            pts=sorted(distinct.values(),key=lambda p:(int(p["recv_ns"]),int(p["trade_id"])))
+            if len(pts)>limit:
+                pts=[pts[i*(len(pts)-1)//max(1,limit-1)] for i in range(limit)]
+    else:
+        pts=[buckets[t] for t in sorted(buckets)]
     quality={"status":"partial" if gaps or markers or duplicate else "available" if pts else "no_data",
              "start":_iso(start),"end":_iso(end),"indexed_chunks":len(valid),
              "sealed_chunks":len(sealed),"index_pending":len(not_ready),"counts":{"trades":len(seen),
@@ -200,6 +227,10 @@ def candles(root, chunks, pair, start, end, limit, requested, directory=None):
              "points_returned":len(pts),"display_only":True,
              "notes":["OHLCV des transactions normalisées enregistrées, heure de réception. Aucun remplissage des trous.",
                       "Index d'affichage : CRC gzip vérifié, carnet et continuité non réaudités. Ne pas utiliser pour les backtests."]}
+    if trade_ticks:
+        quality.update(trade_sample=True,downsampled=len(pts)<len(seen))
+        quality["notes"][0]="Transactions individuelles réellement enregistrées, échantillonnées par intervalle temporel (première, plus basse, plus haute, dernière). Volumes des seuls points affichés. Pas de carnet ni de distribution native."
+        return {"points":pts,"quality":quality,"mode":"trade_ticks"}
     return {"points":pts,"quality":quality,"interval_seconds":interval,"mode":"candles"}
 
 

@@ -27,6 +27,20 @@ class CandleTests(unittest.TestCase):
                 self.assertEqual(result["quality"]["index_pending"],0)
                 self.assertEqual(result["quality"]["status"],"partial")
                 self.assertTrue(result["quality"]["display_only"])
+                ticks=app.trade_ticks(q)
+                self.assertEqual(ticks["mode"],"trade_ticks")
+                self.assertEqual(ticks["quality"]["counts"]["trades"],7)
+                self.assertEqual(len(ticks["points"]),7)
+                self.assertFalse(ticks["quality"]["downsampled"])
+                self.assertFalse(any("i" in p or "mid" in p for p in ticks["points"]))
+                q["limit"]="4"
+                sample=app.trade_ticks(q)
+                self.assertTrue(sample["quality"]["downsampled"])
+                self.assertLessEqual(len(sample["points"]),4)
+                self.assertEqual(sample["quality"]["counts"]["trades"],7)
+                self.assertEqual([sample["points"][0]["trade_price"],sample["points"][-1]["trade_price"]],[99,109])
+                self.assertTrue(all(p in ticks["points"] for p in sample["points"]))
+                q["limit"]="5000"
                 q["start"]="2026-12-03T12:10:03Z"; q["end"]="2026-12-03T12:10:06Z"
                 p=app.candles(q)["points"][0]
                 self.assertEqual((p["open"],p["close"],p["trades"]),(101,103,3))
